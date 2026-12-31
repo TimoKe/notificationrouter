@@ -53,7 +53,8 @@ class AlertPlayer(private val context: Context) {
             next.setAudioAttributes(ATTRIBUTES)
             next.setWakeMode(context, PowerManager.PARTIAL_WAKE_LOCK)
             next.setDataSource(context, sound)
-            next.setPreferredDevice(speaker)
+            // Then Android picks the device. Hearing the sound there is better than missing it.
+            if (!next.setPreferredDevice(speaker)) Log.w(TAG, "Android refused the built-in speaker")
             val gain = gainFor(ReplayVolume(context).percent)
             next.setVolume(gain, gain)
             next.addOnRoutingChangedListener({ Log.i(TAG, "Playing on device type ${it.routedDevice?.type}") }, main)
@@ -71,7 +72,8 @@ class AlertPlayer(private val context: Context) {
             next.prepareAsync()
         } catch (e: IOException) {
             cannotOpen(sound, e)
-        } catch (e: SecurityException) {
+        } catch (e: RuntimeException) {
+            // The sound belongs to another app, so its address can be anything. A crash here would leave the phone muted.
             cannotOpen(sound, e)
         }
     }
