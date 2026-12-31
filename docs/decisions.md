@@ -43,7 +43,11 @@ If the notification volume is no longer 0 when routing stops, the user changed i
 
 A crash restarts the service, which continues routing with the saved value. A reboot or app update does not, so `RestoreReceiver` restores the volume afterwards. After a forced stop the volume is restored at the latest when the user opens the app. On the emulator it came back by itself once the app had notification access, presumably because Android wakes the listener.
 
-## 7. How sounds are replayed (31 December 2026)
+## 7. One fixed icon color (31 December 2026)
+
+The app itself follows the phone's theme colors, but the launcher and the Play Store need a fixed icon. It is a phone with a bell in black and yellow. With themed icons switched on, Android recolors it through the monochrome layer.
+
+## 8. How sounds are replayed (31 December 2026)
 
 - A sound is only replayed when routing is what mutes it. If the notification volume was already 0, or the phone is on vibrate or silent, the user wanted silence. If the user raises the volume during routing, Android plays the original again and a replay would double it.
 - Without notification access nothing can be replayed, so routing does not start, and stops when the access is removed.
