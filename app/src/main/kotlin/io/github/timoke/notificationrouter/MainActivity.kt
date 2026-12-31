@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.timoke.notificationrouter.alert.AlertListener
 import io.github.timoke.notificationrouter.alert.ReplayVolume
 import io.github.timoke.notificationrouter.routing.RoutingService
 import kotlin.math.roundToInt
@@ -59,7 +60,13 @@ private fun TemporaryScreen(modifier: Modifier = Modifier) {
     val slider = remember { SliderState(volume.percent.toFloat(), trackRange = 0f..100f) }
     val askPermissions = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { granted -> if (granted[Manifest.permission.BLUETOOTH_CONNECT] == true) RoutingService.start(context) }
+    ) { granted ->
+        if (!AlertListener.hasAccess(context)) {
+            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        } else if (granted[Manifest.permission.BLUETOOTH_CONNECT] == true) {
+            RoutingService.start(context)
+        }
+    }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(stringResource(R.string.temporary_title), style = MaterialTheme.typography.titleLarge)

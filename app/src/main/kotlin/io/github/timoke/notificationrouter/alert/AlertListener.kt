@@ -2,6 +2,8 @@ package io.github.timoke.notificationrouter.alert
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.ComponentName
+import android.content.Context
 import android.media.AudioManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -36,6 +38,11 @@ class AlertListener : NotificationListenerService() {
         seen -= sbn.key
     }
 
+    override fun onListenerDisconnected() {
+        // Without access nothing replays the sounds, so the originals have to be heard again.
+        if (!hasAccess(this)) RoutingService.stop(this)
+    }
+
     override fun onDestroy() {
         player.release()
         super.onDestroy()
@@ -59,7 +66,11 @@ class AlertListener : NotificationListenerService() {
         return if (muted) GroupRole.MUTED_BY_GROUP else GroupRole.ALERTS
     }
 
-    private companion object {
-        const val TAG = "AlertListener"
+    companion object {
+        private const val TAG = "AlertListener"
+
+        /** Whether the user allowed this app to see notifications. */
+        fun hasAccess(context: Context): Boolean = context.getSystemService(NotificationManager::class.java)
+            .isNotificationListenerAccessGranted(ComponentName(context, AlertListener::class.java))
     }
 }

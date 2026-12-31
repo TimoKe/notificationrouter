@@ -6,6 +6,7 @@ set -euo pipefail
 
 apk=$1
 app=io.github.timoke.notificationrouter
+listener=$app/$app.alert.AlertListener
 ring=2
 notification=5
 
@@ -29,9 +30,7 @@ set_volume() {
 step() {
   echo
   echo "== $*"
-  open_app
-  tap "Routing off"
-  sleep 1
+  routing_off
   set_volume 4
 }
 
@@ -44,6 +43,7 @@ expect_volume() {
     sleep 1
   done
   fail "$3: the notification volume is '$level' instead of $1"
+  adb logcat -d -t 2000 | grep -E 'RoutingService|NotificationVolume|AudioHardening|AlertListener' | tail -n 20 || true
 }
 
 wait_for_boot() {
@@ -59,6 +59,11 @@ wait_for_boot() {
 
 open_app() { adb shell am start -W -n "$app/.MainActivity" > /dev/null; }
 home() { adb shell input keyevent HOME; sleep 1; }
+
+on_screen() {
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml | grep -qF "text=\"$1\""
+}
 
 # tap <text on the screen>
 tap() {
@@ -87,12 +92,23 @@ routing_on() {
   tap "Routing on"
   expect_volume 0 10 "routing on mutes notifications"
 }
-routing_off() { open_app; tap "Routing off"; }
+# Tells a lost tap on a slow emulator apart from a volume that was not restored.
+routing_off() {
+  open_app
+  for _ in 1 2 3; do
+    tap "Routing off"
+    sleep 1
+    if on_screen "Routing: OFF"; then return; fi
+    echo "note: routing is still on after tapping, trying again"
+  done
+  fail "routing does not turn off"
+}
 
 wait_for_boot
 adb install -r "$apk"
 adb shell pm grant "$app" android.permission.BLUETOOTH_CONNECT
 adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+adb shell cmd notification allow_listener "$listener"
 ring_before=$(volume "$ring")
 
 step "Normal use"
@@ -129,8 +145,6 @@ expect_no_sound() {
   if adb logcat -d -s AlertPlayer | grep -q "Playing"; then fail "$1"; else echo "ok: $1"; fi
 }
 
-adb shell cmd notification allow_listener "$app/$app.alert.AlertListener"
-
 step "Replay"
 routing_on
 home
@@ -160,12 +174,20 @@ post silent
 expect_log "NOT_MUTED" "a notification volume of 0 is respected"
 expect_no_sound "nothing plays when the user wanted silence"
 
+step "Notification access removed"
+routing_on
+home
+adb shell cmd notification disallow_listener "$listener"
+expect_volume 4 10 "routing stops when nothing can replay the sounds"
+adb shell cmd notification allow_listener "$listener"
+
 step "Forced stop"
 routing_on
 home
 adb shell am force-stop "$app"
 sleep 3
-expect_volume 0 1 "nothing can restore it while the app is stopped"
+# With notification access, Android can wake the app by itself, and then the volume is already back.
+echo "volume after the forced stop: $(volume "$notification")"
 open_app
 expect_volume 4 10 "opening the app restores the volume"
 

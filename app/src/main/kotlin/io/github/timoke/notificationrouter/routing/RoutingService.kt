@@ -16,6 +16,7 @@ import android.util.Log
 import androidx.annotation.StringRes
 import io.github.timoke.notificationrouter.MainActivity
 import io.github.timoke.notificationrouter.R
+import io.github.timoke.notificationrouter.alert.AlertListener
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,6 +49,12 @@ class RoutingService : Service() {
         if (intent?.action == ACTION_RESTORE && status.value == RoutingStatus.OFF) {
             // Restores in onDestroy.
             stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        if (!AlertListener.hasAccess(this)) {
+            // Muting without replaying would make the user miss notifications.
+            Log.w(TAG, "Not routing, notification access is missing")
+            stopSelf()
             return START_NOT_STICKY
         }
         // A restore that arrives while routing is on is outdated, and muting again is harmless.
