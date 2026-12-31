@@ -27,8 +27,8 @@ expect_volume() {
 }
 
 wait_for_boot() {
-  timeout 600 adb wait-for-device
-  timeout 600 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+  timeout 120 adb wait-for-device
+  timeout 400 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
   # The audio and package services can be a little later than the boot flag.
   for _ in $(seq 60); do
     if [ -n "$(volume "$notification" 2> /dev/null || true)" ]; then return; fi
