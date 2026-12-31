@@ -9,11 +9,31 @@ app=io.github.timoke.notificationrouter
 ring=2
 notification=5
 
-step() { echo; echo "== $*"; }
-fail() { echo "FAILED: $*"; exit 1; }
+failures=0
+fail() { echo "FAILED: $*"; failures=$((failures + 1)); }
+stop() { echo "STOPPED: $*"; exit 1; }
 
 volume() { adb shell cmd media_session volume --stream "$1" --get | sed -n 's/.*volume is \([0-9]*\).*/\1/p'; }
-set_volume() { adb shell cmd media_session volume --stream "$notification" --set "$1" > /dev/null; }
+# Android 17 ignores "cmd media_session volume --set", which counts as a change from the background.
+set_volume() {
+  adb shell cmd audio set-volume "$notification" "$1"
+  for _ in $(seq 10); do
+    if [ "$(volume "$notification")" = "$1" ]; then return; fi
+    sleep 1
+  done
+  adb shell cmd audio help | grep -i volume || true
+  stop "cannot set the notification volume to $1"
+}
+
+# Every step starts with routing off and the volume at 4, also when the previous step failed.
+step() {
+  echo
+  echo "== $*"
+  open_app
+  tap "Routing off"
+  sleep 1
+  set_volume 4
+}
 
 # expect_volume <level> <seconds to wait> <description>
 expect_volume() {
@@ -34,7 +54,7 @@ wait_for_boot() {
     if [ -n "$(volume "$notification" 2> /dev/null || true)" ]; then return; fi
     sleep 2
   done
-  fail "the emulator did not start"
+  stop "the emulator did not start"
 }
 
 open_app() { adb shell am start -W -n "$app/.MainActivity" > /dev/null; }
@@ -59,7 +79,7 @@ if found:
     fi
     sleep 1
   done
-  fail "'$1' is not on the screen"
+  stop "'$1' is not on the screen"
 }
 
 routing_on() {
@@ -73,14 +93,15 @@ wait_for_boot
 adb install -r "$apk"
 adb shell pm grant "$app" android.permission.BLUETOOTH_CONNECT
 adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
-set_volume 4
-expect_volume 4 5 "starting point"
 ring_before=$(volume "$ring")
 
 step "Normal use"
 routing_on
-[ "$(volume "$ring")" = "$ring_before" ] || fail "the ringtone volume changed"
-echo "ok: the ringtone volume is unchanged ($ring_before)"
+if [ "$(volume "$ring")" = "$ring_before" ]; then
+  echo "ok: the ringtone volume is unchanged ($ring_before)"
+else
+  fail "the ringtone volume changed"
+fi
 routing_off
 expect_volume 4 10 "routing off restores the volume"
 
@@ -90,7 +111,6 @@ set_volume 2
 routing_off
 sleep 3
 expect_volume 2 1 "the user's volume is kept"
-set_volume 4
 
 step "Forced stop"
 routing_on
@@ -135,4 +155,8 @@ wait_for_boot
 expect_volume 4 120 "the volume comes back after a reboot, without opening the app"
 
 echo
+if [ "$failures" -gt 0 ]; then
+  echo "$failures checks failed."
+  exit 1
+fi
 echo "All checks passed."
