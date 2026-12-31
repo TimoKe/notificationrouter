@@ -59,7 +59,7 @@ The app itself follows the phone's theme colors, but the launcher and the Play S
 
 With several connected devices, only the setting of the one that gets the music counts. If Android plays to several at once, one that wants its sounds on the phone is enough.
 
-- `AudioManager.getAudioDevicesForAttributes()` tells where music plays, or would play. `RoutingControl` asks it again when a device appears or disappears, when a call starts or ends, and when a setting changes.
+- `AudioManager.getAudioDevicesForAttributes()` tells where music plays, or would play. `RoutingControl` asks it again when a device appears or disappears, when playback changes, when a call starts or ends, and when a setting changes.
 - `RoutingControl` starts with the app's process, so it does not matter what woke the app: a linked device, Android binding the notification listener after a reboot, or an update.
 - Routing starts at once but stops a second late. Switching between two devices looks like a disconnect first, and the notification volume should not jump up and down.
 - During a call nothing changes, because Android then sends media wherever the call goes.

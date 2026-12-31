@@ -53,6 +53,8 @@ class LinkedDevices(private val context: Context) {
                 override fun onAssociationPending(intentSender: IntentSender) = askUser(intentSender)
 
                 override fun onAssociationCreated(associationInfo: AssociationInfo) {
+                    // Not in unlink, because the user can also unlink in Android's own settings.
+                    prefs.edit { remove(address) }
                     observe(associationInfo)
                     refresh()
                     onLinked()
@@ -68,7 +70,6 @@ class LinkedDevices(private val context: Context) {
 
     fun unlink(address: String) {
         associations().filter { it.address == address }.forEach { manager.disassociate(it.id) }
-        prefs.edit { remove(address) }
         refresh()
     }
 

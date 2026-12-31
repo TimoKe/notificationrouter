@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.media.AudioPlaybackConfiguration
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -45,18 +46,25 @@ class RoutingControl(private val context: Context, private val linkedDevices: Li
             },
             handler
         )
+        // Catches music that moves while both devices stay connected.
+        audio.registerAudioPlaybackCallback(
+            object : AudioManager.AudioPlaybackCallback() {
+                override fun onPlaybackConfigChanged(configs: List<AudioPlaybackConfiguration>) = update()
+            },
+            handler
+        )
         audio.addOnModeChangedListener(context.mainExecutor) { update() }
     }
 
     fun update() {
         val decision = decide()
         Log.i(TAG, "Decision: $decision, status ${RoutingService.status.value}")
-        handler.removeCallbacks(stopUnlessRouting)
         when (decision) {
             RoutingDecision.ROUTE -> if (RoutingService.status.value != RoutingStatus.ON) RoutingService.start(context)
 
             // Moving the music to another device looks like a disconnect first, so wait for the new one.
-            RoutingDecision.DO_NOT_ROUTE -> handler.postDelayed(stopUnlessRouting, STOP_DELAY_MS)
+            RoutingDecision.DO_NOT_ROUTE ->
+                if (!handler.hasCallbacks(stopUnlessRouting)) handler.postDelayed(stopUnlessRouting, STOP_DELAY_MS)
 
             RoutingDecision.KEEP_AS_IS -> Unit
         }
