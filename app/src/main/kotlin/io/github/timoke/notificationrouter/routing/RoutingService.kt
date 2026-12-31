@@ -76,7 +76,9 @@ class RoutingService : Service() {
         private val mutableStatus = MutableStateFlow(RoutingStatus.OFF)
         val status: StateFlow<RoutingStatus> = mutableStatus.asStateFlow()
 
-        fun start(context: Context) = launch(context, Intent(context, RoutingService::class.java))
+        fun start(context: Context) {
+            launch(context, Intent(context, RoutingService::class.java))
+        }
 
         fun stop(context: Context) {
             context.stopService(Intent(context, RoutingService::class.java))
@@ -93,28 +95,27 @@ class RoutingService : Service() {
         /** Does the same from the background, where Android only accepts the change from a foreground service. */
         fun restoreFromBackground(context: Context) {
             if (status.value != RoutingStatus.OFF || !hasSavedVolume(context)) return
-            if (!mayRun(context)) {
-                askToOpenApp(context)
-                return
-            }
-            launch(context, Intent(context, RoutingService::class.java).setAction(ACTION_RESTORE))
+            val restore = Intent(context, RoutingService::class.java).setAction(ACTION_RESTORE)
+            if (!launch(context, restore)) askToOpenApp(context)
         }
 
-        private fun launch(context: Context, intent: Intent) {
+        /** Returns false when the service could not be started. */
+        private fun launch(context: Context, intent: Intent): Boolean {
             // Once started, a service that cannot enter the foreground crashes the app.
-            if (!mayRun(context)) {
+            if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
                 Log.w(TAG, "Not started, the Bluetooth permission is missing")
-                return
+                return false
             }
-            try {
+            return try {
                 context.startForegroundService(intent)
+                true
             } catch (e: ForegroundServiceStartNotAllowedException) {
                 Log.e(TAG, "Android does not allow starting from the background", e)
+                false
             }
         }
-
-        private fun mayRun(context: Context) =
-            context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
         /** The phone would stay muted without anyone noticing. Opening the app restores the volume. */
         private fun askToOpenApp(context: Context) {
