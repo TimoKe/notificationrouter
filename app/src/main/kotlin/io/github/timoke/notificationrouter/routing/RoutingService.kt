@@ -39,6 +39,11 @@ class RoutingService : Service() {
             Log.e(TAG, "Android does not allow the restart from the background", e)
             stopSelf()
             return START_NOT_STICKY
+        } catch (e: SecurityException) {
+            // The Bluetooth permission was revoked, which kills the app, and then Android restarted the service.
+            Log.e(TAG, "Android does not allow the restart without the Bluetooth permission", e)
+            stopSelf()
+            return START_NOT_STICKY
         }
         if (intent?.action == ACTION_RESTORE && status.value == RoutingStatus.OFF) {
             // Restores in onDestroy.
@@ -55,7 +60,7 @@ class RoutingService : Service() {
 
     override fun onDestroy() {
         // Still in the foreground here, so Android accepts the change.
-        if (!muter.restore()) askToOpenApp(this)
+        if (!restoreNow(this)) askToOpenApp(this)
         mutableStatus.value = RoutingStatus.OFF
         super.onDestroy()
     }
@@ -89,7 +94,7 @@ class RoutingService : Service() {
          * Only works while the app is visible, because no service is involved.
          */
         fun restoreWhileVisible(context: Context) {
-            if (status.value == RoutingStatus.OFF) notificationMuter(context).restore()
+            if (status.value == RoutingStatus.OFF) restoreNow(context)
         }
 
         /** Does the same from the background, where Android only accepts the change from a foreground service. */
@@ -97,6 +102,15 @@ class RoutingService : Service() {
             if (status.value != RoutingStatus.OFF || !hasSavedVolume(context)) return
             val restore = Intent(context, RoutingService::class.java).setAction(ACTION_RESTORE)
             if (!launch(context, restore)) askToOpenApp(context)
+        }
+
+        private fun restoreNow(context: Context): Boolean {
+            val restored = notificationMuter(context).restore()
+            // The request to open the app is outdated once the volume is back.
+            if (restored) {
+                context.getSystemService(NotificationManager::class.java).cancel(RESTORE_NOTIFICATION_ID)
+            }
+            return restored
         }
 
         /** Returns false when the service could not be started. */
