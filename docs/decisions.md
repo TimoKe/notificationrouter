@@ -19,7 +19,7 @@ Consequence: the replay cannot use the notification volume, because that is 0. T
 
 Android 17 ignores background playback and volume changes unless the app has a foreground service. Apps that target API 37 also need that service to have "while in use" capability, which a service started in the background generally does not get. See [Background audio hardening](https://developer.android.com/about/versions/17/changes/bg-audio).
 
-We compile against 37 but target 36. If a later Android version applies the stricter rule to every app, the likely fallback is that the user opens the app once after a reboot.
+We compile against 37 but target 36 for now. This is temporary: Google Play is expected to require target 37 for new apps and updates from August 2027. Routing therefore also has to work under the stricter rule, which `adb shell cmd audio set-enable-hardening enable` applies to every app on the phone. Whether a service started by Companion Device Manager passes is still to be tested. The fallback is that the user opens the app once after a reboot.
 
 ## 3. Link devices through Companion Device Manager (31 December 2026)
 
@@ -28,3 +28,11 @@ It is a [documented exemption](https://developer.android.com/develop/background-
 ## 4. Install with adb (31 December 2026)
 
 Google Play Protect blocks downloaded APKs that declare a notification listener. Installing over USB with `adb` avoids this without switching off protection.
+
+## 5. Keep the Play Store possible (31 December 2026)
+
+The app should end up in the Play Store, so we avoid what would block it:
+
+- No `QUERY_ALL_PACKAGES`. Google only [allows it](https://support.google.com/googleplay/android-developer/answer/10158779) when seeing all apps is part of the core purpose. If a sound inside another app cannot be opened, we play the phone's default notification sound.
+- Notification content stays on the phone and is never stored.
+- The signing key of the test builds is not the store key. The store release gets a new key that only Timo holds.

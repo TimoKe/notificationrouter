@@ -10,7 +10,7 @@ Music on a Bluetooth device plays undisturbed, while notification sounds come fr
 |---|---|
 | MVP | Per device: route notification sounds to the phone, or leave them as normal. Active whenever a routed device is connected. |
 | Version 2 | Optional: active only while the phone plays music. Home screen widget, if the Quick Settings tile is not enough. |
-| Later | Separate settings for calls and alarms, which the MVP leaves alone. |
+| Later | Separate settings for calls and alarms, which the MVP leaves alone. Release in the Play Store. |
 
 All apps are covered, but only notifications that would normally make a sound. Silent notifications stay silent, and Do Not Disturb is respected.
 

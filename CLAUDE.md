@@ -1,6 +1,6 @@
 # NotificationRouter
 
-Android app that plays notification sounds on the phone's own speaker while a Bluetooth device plays music undisturbed. Personal use on a Pixel 11 Pro, without root or Shizuku.
+Android app that plays notification sounds on the phone's own speaker while a Bluetooth device plays music undisturbed. First for a Pixel 11 Pro, later for the Play Store. No root or Shizuku.
 
 - What we build and in which order: `docs/plan.md`
 - Why things are the way they are: `docs/decisions.md`. Read it before touching audio, volume, services or the target SDK.
