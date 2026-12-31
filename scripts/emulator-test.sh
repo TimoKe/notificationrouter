@@ -193,7 +193,7 @@ adb shell cmd companiondevice associate 0 "$app" 00:11:22:33:44:55
 adb shell am force-stop "$app"
 open_app
 home
-link=$(adb shell cmd companiondevice list 0 | tee /dev/stderr | sed -n 's/^\([0-9][0-9]*\)[^0-9].*/\1/p' | head -n 1)
+link=$(adb shell cmd companiondevice list 0 | tee /dev/stderr | sed -n 's/.*mId=\([0-9]*\),.*/\1/p' | head -n 1)
 adb logcat -c
 # 2 is DevicePresenceEvent.EVENT_BT_CONNECTED.
 adb shell cmd companiondevice simulate-device-event "$link" 2 || true
