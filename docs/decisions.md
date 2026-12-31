@@ -42,3 +42,7 @@ The app should end up in the Play Store, so we avoid what would block it:
 If the notification volume is no longer 0 when routing stops, the user changed it during routing. We then leave it alone and forget the saved value. A user who turns it down to 0 cannot be told apart from our own muting, so in that case the old volume comes back.
 
 A crash restarts the service, which continues routing with the saved value. A reboot or app update does not, so `RestoreReceiver` restores the volume afterwards. After a forced stop Android blocks everything until the user opens the app, and the volume is restored at that moment.
+
+## 7. One fixed icon color (31 December 2026)
+
+The app itself follows the phone's theme colors, but the launcher and the Play Store need a fixed icon. It is a phone with a bell in black and yellow. With themed icons switched on, Android recolors it through the monochrome layer.
