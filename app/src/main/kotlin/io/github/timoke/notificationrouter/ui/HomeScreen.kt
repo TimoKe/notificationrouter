@@ -1,5 +1,6 @@
 package io.github.timoke.notificationrouter.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,7 +40,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.timoke.notificationrouter.R
 import io.github.timoke.notificationrouter.devices.DeviceKind
@@ -55,10 +55,11 @@ interface HomeActions {
     fun setSoundsOnPhone(address: String, value: Boolean)
     fun setVolume(percent: Int)
     fun playTestSound()
+    fun addTile()
 }
 
 @Composable
-fun HomeScreen(state: HomeState, volume: Int, actions: HomeActions) {
+fun HomeScreen(state: HomeState, volume: Int, offerTile: Boolean, actions: HomeActions) {
     // The address of the device whose options are open.
     var optionsFor by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -85,6 +86,7 @@ fun HomeScreen(state: HomeState, volume: Int, actions: HomeActions) {
         }
         SectionTitle(stringResource(R.string.sound_title))
         SoundCard(volume, actions)
+        if (offerTile) TileOffer(actions)
     }
 
     state.devices.find { it.address == optionsFor }?.let { device ->
@@ -230,14 +232,18 @@ private fun DeviceSettings(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
                 )
             ) {
-                Text(
-                    if (onPhone) stringResource(R.string.phone) else device.name,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                // Not the name, because that is often too long for half the width.
+                Text(stringResource(if (onPhone) R.string.phone else labelOf(device.kind)))
             }
         }
     }
+}
+
+@StringRes
+private fun labelOf(kind: DeviceKind): Int = when (kind) {
+    DeviceKind.SPEAKER -> R.string.kind_speaker
+    DeviceKind.HEADPHONES -> R.string.kind_headphones
+    DeviceKind.CAR -> R.string.kind_car
 }
 
 @Composable
@@ -260,6 +266,17 @@ fun DeviceIcon(kind: DeviceKind, highlighted: Boolean = false) {
             contentDescription = null,
             tint = if (highlighted) colors.onPrimary else LocalContentColor.current
         )
+    }
+}
+
+@Composable
+private fun TileOffer(actions: HomeActions) {
+    SectionTitle(stringResource(R.string.tile_title))
+    Card {
+        Text(stringResource(R.string.tile_text))
+        FilledTonalButton(actions::addTile, Modifier.padding(top = 12.dp)) {
+            Text(stringResource(R.string.tile_add))
+        }
     }
 }
 

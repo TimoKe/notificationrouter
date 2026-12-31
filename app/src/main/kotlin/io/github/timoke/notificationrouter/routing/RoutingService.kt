@@ -3,9 +3,7 @@ package io.github.timoke.notificationrouter.routing
 import android.Manifest
 import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -14,9 +12,11 @@ import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.util.Log
 import androidx.annotation.StringRes
-import io.github.timoke.notificationrouter.MainActivity
 import io.github.timoke.notificationrouter.R
 import io.github.timoke.notificationrouter.alert.AlertListener
+import io.github.timoke.notificationrouter.shade.PauseReceiver
+import io.github.timoke.notificationrouter.shade.addButton
+import io.github.timoke.notificationrouter.shade.statusNotification
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -61,8 +61,10 @@ class RoutingService : Service() {
         // Without an intent, Android restarted the service after a crash, and routing continues.
         mutableStatus.value = if (muter.mute()) RoutingStatus.ON else RoutingStatus.MUTE_BLOCKED
         Log.i(TAG, "Started, status ${status.value}")
-        val text = if (status.value == RoutingStatus.ON) R.string.status_on else R.string.status_mute_blocked
-        enterForeground(text)
+        val text = if (status.value == RoutingStatus.ON) R.string.headline_active else R.string.status_mute_blocked
+        enterForeground(text) {
+            addButton(this@RoutingService, R.string.pause, PauseReceiver.pause(this@RoutingService))
+        }
         // The music may have moved while the app was not running.
         if (intent == null) routingControl.update()
         return START_STICKY
@@ -77,15 +79,14 @@ class RoutingService : Service() {
         super.onDestroy()
     }
 
-    private fun enterForeground(@StringRes text: Int) = startForeground(
+    private fun enterForeground(@StringRes text: Int, extras: Notification.Builder.() -> Unit = {}) = startForeground(
         NOTIFICATION_ID,
-        statusNotification(this, text).setOngoing(true).build(),
+        statusNotification(this, text).setOngoing(true).apply(extras).build(),
         ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
     )
 
     companion object {
         private const val TAG = "RoutingService"
-        private const val CHANNEL = "status"
         private const val NOTIFICATION_ID = 1
         private const val RESTORE_NOTIFICATION_ID = 2
         private const val ACTION_RESTORE = "restore"
@@ -148,26 +149,6 @@ class RoutingService : Service() {
                 RESTORE_NOTIFICATION_ID,
                 statusNotification(context, R.string.status_restore_failed).setAutoCancel(true).build()
             )
-        }
-
-        private fun statusNotification(context: Context, @StringRes text: Int): Notification.Builder {
-            context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(
-                    CHANNEL,
-                    context.getString(R.string.status_channel),
-                    NotificationManager.IMPORTANCE_LOW
-                )
-            )
-            val openApp = PendingIntent.getActivity(
-                context,
-                0,
-                Intent(context, MainActivity::class.java),
-                PendingIntent.FLAG_IMMUTABLE
-            )
-            return Notification.Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.ic_phone_speaker)
-                .setContentTitle(context.getString(text))
-                .setContentIntent(openApp)
         }
     }
 }

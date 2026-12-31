@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import io.github.timoke.notificationrouter.Permission
 import io.github.timoke.notificationrouter.devices.BluetoothState
 import io.github.timoke.notificationrouter.devices.DeviceKind
 import io.github.timoke.notificationrouter.devices.LinkedDevice
@@ -48,6 +49,7 @@ class HomeScreenTest {
         override fun setSoundsOnPhone(address: String, value: Boolean) = called("$address on phone $value")
         override fun setVolume(percent: Int) = called("volume $percent")
         override fun playTestSound() = called("test sound")
+        override fun addTile() = called("add tile")
         private fun called(what: String) {
             calls += what
         }
@@ -61,7 +63,8 @@ class HomeScreenTest {
         missing: Set<Permission> = emptySet(),
         bluetooth: BluetoothState = BluetoothState(on = true, listOf(speaker, earbuds)),
         linked: List<PairedDevice> = listOf(speaker),
-        volumeIsStuck: Boolean = false
+        volumeIsStuck: Boolean = false,
+        offerTile: Boolean = false
     ) = compose.setContent {
         RouterTheme {
             Box(Modifier.verticalScroll(rememberScrollState())) {
@@ -75,6 +78,7 @@ class HomeScreenTest {
                         volumeIsStuck
                     ),
                     volume = 70,
+                    offerTile,
                     actions
                 )
             }
@@ -115,7 +119,7 @@ class HomeScreenTest {
     fun choosesWhereSoundsPlay() {
         show()
         compose.onNode(isToggleable() and hasText("Phone")).performScrollTo().assertIsOn()
-        compose.onNode(isToggleable() and hasText("Middleton II")).performClick()
+        compose.onNode(isToggleable() and hasText("Speaker")).performClick()
         assertCalled("AA on phone false")
     }
 
@@ -192,6 +196,13 @@ class HomeScreenTest {
             .performSemanticsAction(SemanticsActions.SetProgress) { it(40f) }
         tap("Play test sound")
         assertCalled("volume 40", "test sound")
+    }
+
+    @Test
+    fun offersTheTile() {
+        show(offerTile = true)
+        tap("Add the tile")
+        assertCalled("add tile")
     }
 
     @Test

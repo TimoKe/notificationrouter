@@ -5,7 +5,6 @@
     <string name="status_channel">Routing status</string>
     <string name="status_adjusting">Adjusting the notification volume</string>
     <string name="status_restore_failed">Your notification volume is still off. Tap to restore it.</string>
-    <string name="status_on">Notification sounds are routed to the phone</string>
     <string name="status_mute_blocked">Android blocked muting, so sounds still play on your device</string>
 
     <string name="routing">Routing</string>
@@ -70,12 +69,25 @@
     <string name="not_connected">Not connected</string>
     <string name="sounds_play_on">Notification sounds play on</string>
     <string name="phone">Phone</string>
+    <string name="kind_speaker">Speaker</string>
+    <string name="kind_headphones">Headphones</string>
+    <string name="kind_car">Car</string>
     <string name="paired_title">Paired with your phone</string>
     <string name="paired_none">All paired devices are already added. Pair a new one in Android’s Bluetooth settings.</string>
 
     <string name="sound_title">Sound on the phone</string>
     <string name="volume">Volume</string>
     <string name="test_sound">Play test sound</string>
+
+    <string name="tile_label">Sounds on phone</string>
+    <string name="tile_off">Off</string>
+    <string name="tile_paused">Paused</string>
+    <string name="tile_active">Active</string>
+    <string name="tile_ready">Ready</string>
+    <string name="tile_needs_app">Open the app</string>
+    <string name="tile_title">Quick Settings</string>
+    <string name="tile_text">Switch routing on and off without opening the app.</string>
+    <string name="tile_add">Add the tile</string>
 
     <string name="message_added">Added. Notification sounds play on the phone.</string>
     <string name="message_removed">Removed. It stays paired with your phone.</string>
