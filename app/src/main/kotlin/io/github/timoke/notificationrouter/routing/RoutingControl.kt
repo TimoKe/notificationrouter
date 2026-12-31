@@ -34,7 +34,9 @@ class RoutingControl(private val context: Context, private val linkedDevices: Li
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val handler = Handler(Looper.getMainLooper())
     private val stopUnlessRouting = Runnable {
-        if (decideRouting(facts()) == RoutingDecision.DO_NOT_ROUTE) RoutingService.stop(context)
+        val now = facts()
+        if (pauseEnds(now)) mutableState.update { it.copy(paused = false) }
+        if (decideRouting(now) == RoutingDecision.DO_NOT_ROUTE) RoutingService.stop(context)
     }
     private val mutableState = MutableStateFlow(RoutingState(enabled = prefs.getBoolean(ENABLED, true)))
     val state: StateFlow<RoutingState> = mutableState.asStateFlow()
@@ -88,7 +90,7 @@ class RoutingControl(private val context: Context, private val linkedDevices: Li
 
     fun update() {
         val now = facts()
-        mutableState.update { it.copy(musicDevices = now.musicDevices, paused = now.paused && !pauseEnds(now)) }
+        mutableState.update { it.copy(musicDevices = now.musicDevices) }
         val status = RoutingService.status.value
         when (decideRouting(now)) {
             // Also tries again when Android refused to mute.
@@ -96,7 +98,7 @@ class RoutingControl(private val context: Context, private val linkedDevices: Li
 
             // Moving the music to another device looks like a disconnect first, so wait for the new one.
             RoutingDecision.DO_NOT_ROUTE ->
-                if (status != RoutingStatus.OFF && !handler.hasCallbacks(stopUnlessRouting)) {
+                if ((status != RoutingStatus.OFF || pauseEnds(now)) && !handler.hasCallbacks(stopUnlessRouting)) {
                     handler.postDelayed(stopUnlessRouting, STOP_DELAY_MS)
                 }
 
