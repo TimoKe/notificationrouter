@@ -36,3 +36,9 @@ The app should end up in the Play Store, so we avoid what would block it:
 - No `QUERY_ALL_PACKAGES`. Google only [allows it](https://support.google.com/googleplay/android-developer/answer/10158779) when seeing all apps is part of the core purpose. If a sound inside another app cannot be opened, we play the phone's default notification sound.
 - Notification content stays on the phone and is never stored.
 - The signing key in GitHub's secrets is for test builds only, because every build of a branch can use it. The store release gets a separate upload key that normal builds cannot reach.
+
+## 6. The user's own volume change wins (31 December 2026)
+
+If the notification volume is no longer 0 when routing stops, the user changed it during routing. We then leave it alone and forget the saved value.
+
+A crash restarts the service, which continues routing with the saved value. A reboot or app update does not, so `RestoreReceiver` restores the volume afterwards. After a forced stop Android blocks everything until the user opens the app, and the volume is restored at that moment.
