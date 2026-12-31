@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Also the monochrome layer: Android only uses its shape there, so the bell is a real hole. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@color/ic_launcher_phone"
+        android:fillType="evenOdd"
+        android:pathData="M45.5,29h17a6.5,6.5 0,0,1 6.5,6.5v37a6.5,6.5 0,0,1 -6.5,6.5h-17a6.5,6.5 0,0,1 -6.5,-6.5v-37a6.5,6.5 0,0,1 6.5,-6.5zM54,41.5a1.93,1.93,0,0,1,1.93,1.93v0.58C60.05,44.89,62.7,48.27,62.7,52.62v4.35l1.93,2.42a1.21,1.21,0,0,1,-0.97,1.93H44.33a1.21,1.21,0,0,1,-0.97,-1.93l1.93,-2.42V52.62C45.3,48.27,47.95,44.89,52.07,44.02V43.44a1.93,1.93,0,0,1,1.93,-1.93zM50.61,63.02h6.77a3.39,3.39,0,0,1,-6.77,0z" />
+    <path
+        android:pathData="M31.7,45.6a14.9,14.9 0,0,0 0,16.8M76.3,45.6a14.9,14.9 0,0,1 0,16.8"
+        android:strokeWidth="4.2"
+        android:strokeColor="@color/ic_launcher_waves"
+        android:strokeLineCap="round" />
+</vector>
