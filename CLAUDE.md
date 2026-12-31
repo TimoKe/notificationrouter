@@ -17,7 +17,9 @@ Android app that plays notification sounds on the phone's own speaker while a Bl
 
 One test class: `./gradlew testDebugUnitTest --tests '*AlertDecisionTest'`.
 
-The SDK location comes from `ANDROID_HOME`. The APK ends up in `app/build/outputs/apk/debug/`. Install it with `adb install -r`, because Google Play Protect blocks downloaded APKs that ask for notification access.
+The SDK location comes from `ANDROID_HOME`. In a Claude cloud session, run `scripts/setup-cloud.sh` first and use `ANDROID_HOME=/opt/android-sdk`.
+
+The APK ends up in `app/build/outputs/apk/debug/`. Install it with `adb install -r`, because Google Play Protect blocks downloaded APKs that ask for notification access.
 
 ## Code
 
