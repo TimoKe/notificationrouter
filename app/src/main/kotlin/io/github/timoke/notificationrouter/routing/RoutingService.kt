@@ -63,6 +63,8 @@ class RoutingService : Service() {
         Log.i(TAG, "Started, status ${status.value}")
         val text = if (status.value == RoutingStatus.ON) R.string.status_on else R.string.status_mute_blocked
         enterForeground(text)
+        // The music may have moved while the app was not running.
+        if (intent == null) routingControl.update()
         return START_STICKY
     }
 

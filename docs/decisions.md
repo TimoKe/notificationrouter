@@ -54,3 +54,14 @@ The app itself follows the phone's theme colors, but the launcher and the Play S
 - Sounds never cut each other off. At most two wait, the same sound waits only once, and each stops after 10 seconds. The same sound within a second counts as one alert, because some apps post a message together with its group summary.
 - The replay volume comes on top of the phone's own media volume. If that is 0 on the phone speaker, the replay is silent too.
 - Without `QUERY_ALL_PACKAGES` (decision 5), Android can refuse to open a sound that is packaged inside another app. The phone's default notification sound plays instead.
+
+## 9. The device that plays the music decides (31 December 2026)
+
+With several connected devices, only the setting of the one that gets the music counts. If Android plays to several at once, one that wants its sounds on the phone is enough.
+
+- `AudioManager.getAudioDevicesForAttributes()` tells where music plays, or would play. `RoutingControl` asks it again when a device appears or disappears, when a call starts or ends, and when a setting changes.
+- `RoutingControl` starts with the app's process, so it does not matter what woke the app: a linked device, Android binding the notification listener after a reboot, or an update.
+- Routing starts at once but stops a second late. Switching between two devices looks like a disconnect first, and the notification volume should not jump up and down.
+- During a call nothing changes, because Android then sends media wherever the call goes.
+- Devices are compared by Bluetooth address. Earbuds with LE Audio have one address per bud, so they may need more than this.
+- The emulator has no Bluetooth audio. Its test only proves that Android wakes the app for a linked device, not that routing starts.
