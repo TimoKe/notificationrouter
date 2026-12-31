@@ -1,0 +1,22 @@
+# Gradle
+.gradle/
+build/
+.kotlin/
+
+# Android
+local.properties
+*.apk
+*.aab
+captures/
+.cxx/
+
+# Signing keys
+*.jks
+*.keystore
+keystore.properties
+
+# IDE
+.idea/
+*.iml
+
+.DS_Store
