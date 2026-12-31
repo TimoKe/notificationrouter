@@ -1,0 +1,48 @@
+package io.github.timoke.notificationrouter.alert
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class AlertDecisionTest {
+    private val message = PostedAlert(
+        hasSound = true,
+        isSilent = false,
+        allowedByDoNotDisturb = true,
+        isUpdate = false,
+        alertsOnlyOnce = false,
+        group = GroupRole.ALERTS
+    )
+
+    @Test
+    fun `plays a normal message`() = assertPlays(message)
+
+    @Test
+    fun `skips a silent notification`() = assertSkips(SkipReason.SILENT, message.copy(isSilent = true))
+
+    @Test
+    fun `skips a channel without a sound`() = assertSkips(SkipReason.NO_SOUND, message.copy(hasSound = false))
+
+    @Test
+    fun `respects Do Not Disturb`() =
+        assertSkips(SkipReason.DO_NOT_DISTURB, message.copy(allowedByDoNotDisturb = false))
+
+    @Test
+    fun `skips the group member that is muted by its group`() =
+        assertSkips(SkipReason.MUTED_BY_GROUP, message.copy(group = GroupRole.MUTED_BY_GROUP))
+
+    @Test
+    fun `plays the first post of a notification that alerts only once`() =
+        assertPlays(message.copy(alertsOnlyOnce = true))
+
+    @Test
+    fun `skips an update of a notification that alerts only once`() =
+        assertSkips(SkipReason.REPEATED_UPDATE, message.copy(alertsOnlyOnce = true, isUpdate = true))
+
+    @Test
+    fun `plays an update that may alert again`() = assertPlays(message.copy(isUpdate = true))
+
+    private fun assertPlays(alert: PostedAlert) = assertEquals(AlertDecision.Play, decideAlert(alert))
+
+    private fun assertSkips(reason: SkipReason, alert: PostedAlert) =
+        assertEquals(AlertDecision.Skip(reason), decideAlert(alert))
+}
