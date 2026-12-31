@@ -59,12 +59,15 @@ class AlertListener : NotificationListenerService() {
         mutedByRouting = notificationMuter(this).hidesSounds
     )
 
-    private fun groupRole(notification: Notification): GroupRole {
-        val isSummary = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0
-        val mutedPart = if (isSummary) Notification.GROUP_ALERT_CHILDREN else Notification.GROUP_ALERT_SUMMARY
-        val muted = notification.group != null && notification.groupAlertBehavior == mutedPart
-        return if (muted) GroupRole.MUTED_BY_GROUP else GroupRole.ALERTS
-    }
+    private fun groupRole(notification: Notification) = groupRole(
+        inGroup = notification.group != null,
+        isSummary = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0,
+        alerting = when (notification.groupAlertBehavior) {
+            Notification.GROUP_ALERT_SUMMARY -> GroupAlerting.SUMMARY
+            Notification.GROUP_ALERT_CHILDREN -> GroupAlerting.CHILDREN
+            else -> GroupAlerting.ALL
+        }
+    )
 
     companion object {
         private const val TAG = "AlertListener"

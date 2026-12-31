@@ -34,6 +34,10 @@ step() {
   set_volume 4
 }
 
+app_log() {
+  adb logcat -d -t 2000 | grep -E 'RoutingService|NotificationVolume|AudioHardening|AlertListener|ANR in' | tail -n 20 || true
+}
+
 # expect_volume <level> <seconds to wait> <description>
 expect_volume() {
   local level
@@ -43,7 +47,7 @@ expect_volume() {
     sleep 1
   done
   fail "$3: the notification volume is '$level' instead of $1"
-  adb logcat -d -t 2000 | grep -E 'RoutingService|NotificationVolume|AudioHardening|AlertListener' | tail -n 20 || true
+  app_log
 }
 
 wait_for_boot() {
@@ -51,7 +55,11 @@ wait_for_boot() {
   timeout 400 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
   # The audio and package services can be a little later than the boot flag.
   for _ in $(seq 60); do
-    if [ -n "$(volume "$notification" 2> /dev/null || true)" ]; then return; fi
+    if [ -n "$(volume "$notification" 2> /dev/null || true)" ]; then
+      # Right after booting, the emulator is still busy starting all apps.
+      timeout 90 adb shell am wait-for-broadcast-idle > /dev/null || true
+      return
+    fi
     sleep 2
   done
   stop "the emulator did not start"
@@ -87,22 +95,26 @@ if found:
   stop "'$1' is not on the screen"
 }
 
-routing_on() {
-  open_app
-  tap "Routing on"
-  expect_volume 0 10 "routing on mutes notifications"
-}
-# Tells a lost tap on a slow emulator apart from a volume that was not restored.
-routing_off() {
+# The first taps after a cold start of the emulator sometimes get lost. The app's log shows whether it was that.
+# switch_routing <button> <status on the screen afterwards>
+switch_routing() {
   open_app
   for _ in 1 2 3; do
-    tap "Routing off"
-    sleep 1
-    if on_screen "Routing: OFF"; then return; fi
-    echo "note: routing is still on after tapping, trying again"
+    tap "$1"
+    for _ in 1 2 3; do
+      if on_screen "Routing: $2"; then return; fi
+      sleep 1
+    done
+    echo "note: '$1' had no effect, trying again. Last lines from the app:"
+    app_log
   done
-  fail "routing does not turn off"
+  fail "'$1' does not work"
 }
+routing_on() {
+  switch_routing "Routing on" ON
+  expect_volume 0 10 "routing on mutes notifications"
+}
+routing_off() { switch_routing "Routing off" OFF; }
 
 wait_for_boot
 adb install -r "$apk"

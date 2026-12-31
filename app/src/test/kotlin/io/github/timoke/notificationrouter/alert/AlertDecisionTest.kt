@@ -51,6 +51,28 @@ class AlertDecisionTest {
     fun `does not replay a sound that routing did not mute`() =
         assertSkips(SkipReason.NOT_MUTED, message.copy(mutedByRouting = false))
 
+    @Test
+    fun `a group is heard in full by default`() {
+        assertEquals(GroupRole.ALERTS, groupRole(inGroup = true, isSummary = true, GroupAlerting.ALL))
+        assertEquals(GroupRole.ALERTS, groupRole(inGroup = true, isSummary = false, GroupAlerting.ALL))
+    }
+
+    @Test
+    fun `only the summary is heard when the app wants that`() {
+        assertEquals(GroupRole.ALERTS, groupRole(inGroup = true, isSummary = true, GroupAlerting.SUMMARY))
+        assertEquals(GroupRole.MUTED_BY_GROUP, groupRole(inGroup = true, isSummary = false, GroupAlerting.SUMMARY))
+    }
+
+    @Test
+    fun `only the messages are heard when the app wants that`() {
+        assertEquals(GroupRole.MUTED_BY_GROUP, groupRole(inGroup = true, isSummary = true, GroupAlerting.CHILDREN))
+        assertEquals(GroupRole.ALERTS, groupRole(inGroup = true, isSummary = false, GroupAlerting.CHILDREN))
+    }
+
+    @Test
+    fun `a notification without a group is always heard`() =
+        assertEquals(GroupRole.ALERTS, groupRole(inGroup = false, isSummary = false, GroupAlerting.SUMMARY))
+
     private fun assertPlays(alert: PostedAlert) = assertEquals(AlertDecision.Play, decideAlert(alert))
 
     private fun assertSkips(reason: SkipReason, alert: PostedAlert) =

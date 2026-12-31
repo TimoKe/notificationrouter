@@ -60,6 +60,7 @@ class RoutingService : Service() {
         // A restore that arrives while routing is on is outdated, and muting again is harmless.
         // Without an intent, Android restarted the service after a crash, and routing continues.
         mutableStatus.value = if (muter.mute()) RoutingStatus.ON else RoutingStatus.MUTE_BLOCKED
+        Log.i(TAG, "Started, status ${status.value}")
         val text = if (status.value == RoutingStatus.ON) R.string.status_on else R.string.status_mute_blocked
         enterForeground(text)
         return START_STICKY
@@ -67,7 +68,9 @@ class RoutingService : Service() {
 
     override fun onDestroy() {
         // Still in the foreground here, so Android accepts the change.
-        if (!restoreNow(this)) askToOpenApp(this)
+        val restored = restoreNow(this)
+        Log.i(TAG, "Stopped, volume restored: $restored")
+        if (!restored) askToOpenApp(this)
         mutableStatus.value = RoutingStatus.OFF
         super.onDestroy()
     }

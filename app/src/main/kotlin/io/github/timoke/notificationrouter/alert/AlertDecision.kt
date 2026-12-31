@@ -22,6 +22,18 @@ enum class GroupRole {
     MUTED_BY_GROUP
 }
 
+/** Which notifications of a group the app wants to be heard. */
+enum class GroupAlerting { ALL, SUMMARY, CHILDREN }
+
+fun groupRole(inGroup: Boolean, isSummary: Boolean, alerting: GroupAlerting): GroupRole {
+    val muted = when (alerting) {
+        GroupAlerting.ALL -> false
+        GroupAlerting.SUMMARY -> !isSummary
+        GroupAlerting.CHILDREN -> isSummary
+    }
+    return if (inGroup && muted) GroupRole.MUTED_BY_GROUP else GroupRole.ALERTS
+}
+
 sealed interface AlertDecision {
     data object Play : AlertDecision
 
