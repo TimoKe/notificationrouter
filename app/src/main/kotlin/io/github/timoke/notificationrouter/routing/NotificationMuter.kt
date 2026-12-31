@@ -15,6 +15,13 @@ interface SavedVolume {
 
 /** Mutes the original notification sounds, and puts the volume back afterwards. */
 class NotificationMuter(private val volume: NotificationVolume, private val saved: SavedVolume) {
+    /**
+     * Whether routing hides sounds that the user would otherwise hear.
+     * Not the case when notifications were already at 0 before, or when the user raised the volume during routing.
+     */
+    val hidesSounds: Boolean
+        get() = volume.level == 0 && (saved.level ?: 0) > 0
+
     /** Returns whether the original sounds are muted now. */
     fun mute(): Boolean {
         val current = volume.level

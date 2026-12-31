@@ -1,0 +1,65 @@
+package io.github.timoke.notificationrouter.alert
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.media.AudioManager
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import android.util.Log
+import io.github.timoke.notificationrouter.routing.RoutingService
+import io.github.timoke.notificationrouter.routing.RoutingStatus
+import io.github.timoke.notificationrouter.routing.notificationMuter
+
+/** Replays the sound of each notification that would have been heard without routing. */
+class AlertListener : NotificationListenerService() {
+    private val seen = mutableSetOf<String>()
+    private val player by lazy { AlertPlayer(this) }
+
+    override fun onListenerConnected() {
+        seen.clear()
+        activeNotifications.orEmpty().mapTo(seen) { it.key }
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
+        val isUpdate = !seen.add(sbn.key)
+        if (RoutingService.status.value != RoutingStatus.ON) return
+        val ranking = Ranking()
+        if (!rankingMap.getRanking(sbn.key, ranking)) return
+
+        val decision = decideAlert(factsAbout(sbn.notification, ranking, isUpdate))
+        // Never log what a notification says, or which app it comes from.
+        Log.i(TAG, "Decision: $decision")
+        if (decision == AlertDecision.Play) player.play(ranking.channel.sound)
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        seen -= sbn.key
+    }
+
+    override fun onDestroy() {
+        player.release()
+        super.onDestroy()
+    }
+
+    private fun factsAbout(notification: Notification, ranking: Ranking, isUpdate: Boolean) = PostedAlert(
+        hasSound = ranking.channel?.sound != null,
+        isSilent = ranking.importance < NotificationManager.IMPORTANCE_DEFAULT,
+        allowedByDoNotDisturb = ranking.matchesInterruptionFilter(),
+        isUpdate = isUpdate,
+        alertsOnlyOnce = notification.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0,
+        group = groupRole(notification),
+        phoneIsSilent = getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL,
+        mutedByRouting = notificationMuter(this).hidesSounds
+    )
+
+    private fun groupRole(notification: Notification): GroupRole {
+        val isSummary = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0
+        val mutedPart = if (isSummary) Notification.GROUP_ALERT_CHILDREN else Notification.GROUP_ALERT_SUMMARY
+        val muted = notification.group != null && notification.groupAlertBehavior == mutedPart
+        return if (muted) GroupRole.MUTED_BY_GROUP else GroupRole.ALERTS
+    }
+
+    private companion object {
+        const val TAG = "AlertListener"
+    }
+}

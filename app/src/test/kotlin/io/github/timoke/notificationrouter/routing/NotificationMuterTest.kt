@@ -82,6 +82,24 @@ class NotificationMuterTest {
     }
 
     @Test
+    fun `hides sounds only while muted by routing`() {
+        assertFalse(muter.hidesSounds)
+        muter.mute()
+        assertTrue(muter.hidesSounds)
+
+        volume.level = 3
+        assertFalse(muter.hidesSounds)
+    }
+
+    @Test
+    fun `hides nothing when notifications were already at 0`() {
+        volume.level = 0
+        muter.mute()
+
+        assertFalse(muter.hidesSounds)
+    }
+
+    @Test
     fun `reports that Android ignored muting`() {
         volume.ignoresRequests = true
 

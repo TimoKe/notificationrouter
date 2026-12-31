@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks on a running emulator that the notification volume always comes back.
+# Checks on a running emulator that sounds are replayed, and that the notification volume always comes back.
 # Sound routing to a Bluetooth device can only be tested on a phone.
 # Usage: scripts/emulator-test.sh <apk>
 set -euo pipefail
@@ -111,6 +111,54 @@ set_volume 2
 routing_off
 sleep 3
 expect_volume 2 1 "the user's volume is kept"
+
+# post <tag>: a new notification with a sound, from another app
+post() { adb logcat -c; adb shell cmd notification post -t Test "$1" Text > /dev/null; }
+
+# expect_log <pattern> <description>
+expect_log() {
+  for _ in $(seq 10); do
+    if adb logcat -d -s AlertListener AlertPlayer | grep -q "$1"; then echo "ok: $2"; return; fi
+    sleep 1
+  done
+  adb logcat -d -s AlertListener AlertPlayer
+  fail "$2: no '$1' in the log"
+}
+expect_no_sound() {
+  sleep 3
+  if adb logcat -d -s AlertPlayer | grep -q "Playing"; then fail "$1"; else echo "ok: $1"; fi
+}
+
+adb shell cmd notification allow_listener "$app/$app.alert.AlertListener"
+
+step "Replay"
+routing_on
+home
+post replay
+# 2 is AudioDeviceInfo.TYPE_BUILTIN_SPEAKER.
+expect_log "Playing on device type 2$" "a notification is replayed on the built-in speaker"
+
+step "No replay while routing is off"
+home
+post off
+expect_no_sound "nothing plays while routing is off"
+
+step "No replay during Do Not Disturb"
+routing_on
+home
+adb shell cmd notification set_dnd priority
+post dnd
+expect_log "DO_NOT_DISTURB" "Do Not Disturb is respected"
+expect_no_sound "nothing plays during Do Not Disturb"
+adb shell cmd notification set_dnd off
+
+step "No replay when notifications were already silent"
+set_volume 0
+routing_on
+home
+post silent
+expect_log "NOT_MUTED" "a notification volume of 0 is respected"
+expect_no_sound "nothing plays when the user wanted silence"
 
 step "Forced stop"
 routing_on
