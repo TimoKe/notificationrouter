@@ -10,6 +10,7 @@ Android app that plays notification sounds on the phone's own speaker while a Bl
 ```bash
 ./gradlew assembleDebug       # build the APK
 ./gradlew testDebugUnitTest   # unit tests
+./gradlew assembleDebugAndroidTest  # compile the screen tests, which only run on an emulator
 ./gradlew lintDebug           # Android lint, warnings are errors
 ./gradlew spotlessApply       # fix Kotlin formatting
 ./gradlew spotlessCheck       # check formatting, as CI does
@@ -44,4 +45,4 @@ The APK ends up in `app/build/outputs/apk/debug/`. Install it with `adb install 
 4. Open one pull request per issue with `Closes #<number>`. List what can only be checked on a phone, with steps.
 5. Record a new design choice in `docs/decisions.md`.
 
-The `Emulator` workflow checks on Android 17 when sounds are replayed, and that the notification volume always comes back (`scripts/emulator-test.sh`). Sound routing to a Bluetooth device cannot be verified in CI or an emulator. Never claim it works without a test on the phone.
+The `Emulator` workflow runs the screen tests in `app/src/androidTest`, and checks on Android 17 when sounds are replayed, and that the notification volume always comes back (`scripts/emulator-test.sh`). Sound routing to a Bluetooth device cannot be verified in CI or an emulator. Never claim it works without a test on the phone.

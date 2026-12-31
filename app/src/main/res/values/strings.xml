@@ -8,16 +8,76 @@
     <string name="status_on">Notification sounds are routed to the phone</string>
     <string name="status_mute_blocked">Android blocked muting, so sounds still play on your device</string>
 
-    <!-- Temporary screen, until the settings screen is built. -->
-    <string name="temporary_title">Temporary test screen</string>
-    <string name="temporary_state">Routing: %1$s</string>
-    <string name="temporary_force">Force on</string>
-    <string name="temporary_automatic">Automatic</string>
-    <string name="temporary_permissions">Allow Bluetooth and notifications</string>
-    <string name="temporary_devices">Paired audio devices</string>
-    <string name="temporary_link">Link</string>
-    <string name="temporary_unlink">Unlink</string>
-    <string name="temporary_on_phone">Sounds on the phone</string>
-    <string name="temporary_access">Notification access</string>
-    <string name="temporary_volume">Volume of the replayed sounds</string>
+    <string name="routing">Routing</string>
+    <string name="allow">Allow</string>
+    <string name="open_settings">Open settings</string>
+    <string name="open_app_info">Open App info</string>
+    <string name="try_again">Try again</string>
+    <string name="turn_on">Turn on</string>
+    <string name="done">Done</string>
+    <string name="pause">Pause for now</string>
+    <string name="resume">Resume</string>
+
+    <string name="picture_phone">Notification sounds play on the phone</string>
+    <string name="picture_normal">Notification sounds play as normal</string>
+
+    <string name="setup_title">Keep your music undisturbed</string>
+    <string name="setup_text">Notification sounds play on your phone, while the music carries on.</string>
+    <string name="setup_permissions">Three permissions to start</string>
+    <string name="setup_bluetooth">Bluetooth</string>
+    <string name="setup_bluetooth_text">See which speaker or earbuds are connected.</string>
+    <string name="setup_notifications">Notifications</string>
+    <string name="setup_notifications_text">Show when routing is active.</string>
+    <string name="setup_access">Notification access</string>
+    <string name="setup_access_text">Know when a notification arrives, so its sound can play on the phone. What it says is never stored.</string>
+    <string name="restricted_title">Is the switch greyed out?</string>
+    <string name="restricted_text">Open App info, tap ⋮ and choose “Allow restricted settings”. Then come back here.</string>
+
+    <string name="warning_routing_off">Routing is off, and all sounds play as normal.</string>
+    <string name="warning_bluetooth">Bluetooth permission was removed</string>
+    <string name="warning_access">Notification access was removed</string>
+    <string name="warning_volume">Your notification volume is still off</string>
+    <string name="warning_volume_text">Android blocked putting it back, so you do not hear notifications.</string>
+    <string name="warning_volume_fix">Restore the volume</string>
+    <string name="warning_mute">Android blocked muting</string>
+    <string name="warning_mute_text">Notification sounds still play on your device.</string>
+    <string name="warning_bluetooth_off">Bluetooth is off</string>
+    <string name="warning_bluetooth_off_text">Routing starts again when a device connects.</string>
+
+    <string name="headline_off">Routing is off</string>
+    <string name="headline_off_text">All sounds play as normal.</string>
+    <string name="headline_waiting">Waiting for permission</string>
+    <string name="headline_waiting_text">Allow what is missing to continue.</string>
+    <string name="headline_paused">Routing is paused</string>
+    <string name="headline_paused_text">Until you resume, or the device reconnects.</string>
+    <string name="headline_active">Sounds play on your phone</string>
+    <string name="headline_active_text">Music stays on %1$s.</string>
+    <string name="headline_normal">Sounds play as normal</string>
+    <string name="headline_normal_text">%1$s is set to normal.</string>
+    <string name="headline_blocked_text">Android does not let the app mute them.</string>
+    <string name="headline_elsewhere_text">Routing starts when %1$s gets the music.</string>
+    <string name="headline_ready">Ready</string>
+    <string name="headline_ready_text">Starts when a device connects.</string>
+    <string name="headline_no_devices">No devices yet</string>
+    <string name="headline_no_devices_text">Add the speaker or earbuds you listen on.</string>
+
+    <string name="devices_title">Your devices</string>
+    <string name="device_add">Add a device</string>
+    <string name="device_options">Options for %1$s</string>
+    <string name="device_remove">Remove from this app</string>
+    <string name="connected">Connected</string>
+    <string name="connected_plays_music">Connected, plays your music</string>
+    <string name="not_connected">Not connected</string>
+    <string name="sounds_play_on">Notification sounds play on</string>
+    <string name="phone">Phone</string>
+    <string name="paired_title">Paired with your phone</string>
+    <string name="paired_none">All paired devices are already added. Pair a new one in Android’s Bluetooth settings.</string>
+
+    <string name="sound_title">Sound on the phone</string>
+    <string name="volume">Volume</string>
+    <string name="test_sound">Play test sound</string>
+
+    <string name="message_added">Added. Notification sounds play on the phone.</string>
+    <string name="message_removed">Removed. It stays paired with your phone.</string>
+    <string name="message_test">Test sound on the phone speaker</string>
 </resources>

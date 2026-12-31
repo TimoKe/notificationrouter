@@ -12,8 +12,6 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
-import io.github.timoke.notificationrouter.routing.RoutingService
-import io.github.timoke.notificationrouter.routing.RoutingStatus
 import java.io.IOException
 
 /**
@@ -21,7 +19,7 @@ import java.io.IOException
  *
  * Use it from the main thread only.
  */
-class AlertPlayer(private val context: Context) {
+class AlertPlayer(private val context: Context, private val mayPlay: () -> Boolean) {
     private val main = Handler(Looper.getMainLooper())
     private val queue = SoundQueue<Uri>()
     private var player: MediaPlayer? = null
@@ -37,7 +35,7 @@ class AlertPlayer(private val context: Context) {
 
     private fun start(sound: Uri) {
         // Routing can stop while a sound is waiting.
-        if (RoutingService.status.value != RoutingStatus.ON) return release()
+        if (!mayPlay()) return release()
 
         val audio = context.getSystemService(AudioManager::class.java)
         val speaker = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)

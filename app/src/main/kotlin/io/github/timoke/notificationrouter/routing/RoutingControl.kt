@@ -8,29 +8,41 @@ import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
+import androidx.core.content.edit
 import io.github.timoke.notificationrouter.RouterApp
 import io.github.timoke.notificationrouter.alert.AlertListener
 import io.github.timoke.notificationrouter.devices.LinkedDevices
 import io.github.timoke.notificationrouter.devices.normalizedAddress
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 val Context.routingControl: RoutingControl
     get() = (applicationContext as RouterApp).routingControl
 
+data class RoutingState(
+    val enabled: Boolean,
+    val paused: Boolean = false,
+    /** The devices that music plays on, or would play on when it starts. */
+    val musicDevices: Set<String> = emptySet()
+)
+
 /** Turns routing on and off when the music moves to another device, or a setting changes. */
 class RoutingControl(private val context: Context, private val linkedDevices: LinkedDevices) {
     private val audio = context.getSystemService(AudioManager::class.java)
+    private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val handler = Handler(Looper.getMainLooper())
     private val stopUnlessRouting = Runnable {
-        if (decide() ==
-            RoutingDecision.DO_NOT_ROUTE
-        ) {
-            RoutingService.stop(context)
-        }
+        val now = facts()
+        if (pauseEnds(now)) mutableState.update { it.copy(paused = false) }
+        if (decideRouting(now) == RoutingDecision.DO_NOT_ROUTE) RoutingService.stop(context)
     }
+    private val mutableState = MutableStateFlow(RoutingState(enabled = prefs.getBoolean(ENABLED, true)))
+    val state: StateFlow<RoutingState> = mutableState.asStateFlow()
 
-    /** Not stored, so it ends with the app's process. */
-    var forced = false
+    /** Stands in for a Bluetooth device that plays music, because an emulator has none. Only debug builds set it. */
+    var simulatedMusicDevice: String? = null
         set(value) {
             field = value
             update()
@@ -56,32 +68,56 @@ class RoutingControl(private val context: Context, private val linkedDevices: Li
         audio.addOnModeChangedListener(context.mainExecutor) { update() }
     }
 
+    fun setEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(ENABLED, enabled) }
+        mutableState.update { it.copy(enabled = enabled, paused = false) }
+        settingChanged()
+    }
+
+    fun setPaused(paused: Boolean) {
+        mutableState.update { it.copy(paused = paused) }
+        settingChanged()
+    }
+
+    /** Unlike music that moves, a choice of the user takes effect without waiting. */
+    fun settingChanged() {
+        update()
+        if (handler.hasCallbacks(stopUnlessRouting)) {
+            handler.removeCallbacks(stopUnlessRouting)
+            stopUnlessRouting.run()
+        }
+    }
+
     fun update() {
-        val decision = decide()
-        Log.i(TAG, "Decision: $decision, status ${RoutingService.status.value}")
-        when (decision) {
-            RoutingDecision.ROUTE -> if (RoutingService.status.value != RoutingStatus.ON) RoutingService.start(context)
+        val now = facts()
+        mutableState.update { it.copy(musicDevices = now.musicDevices) }
+        val status = RoutingService.status.value
+        when (decideRouting(now)) {
+            // Also tries again when Android refused to mute.
+            RoutingDecision.ROUTE -> if (status != RoutingStatus.ON) RoutingService.start(context)
 
             // Moving the music to another device looks like a disconnect first, so wait for the new one.
             RoutingDecision.DO_NOT_ROUTE ->
-                if (!handler.hasCallbacks(stopUnlessRouting)) handler.postDelayed(stopUnlessRouting, STOP_DELAY_MS)
+                if ((status != RoutingStatus.OFF || pauseEnds(now)) && !handler.hasCallbacks(stopUnlessRouting)) {
+                    handler.postDelayed(stopUnlessRouting, STOP_DELAY_MS)
+                }
 
             RoutingDecision.KEEP_AS_IS -> Unit
         }
     }
 
-    private fun decide() = decideRouting(
-        RoutingFacts(
-            canReplay = AlertListener.hasAccess(context),
-            forced = forced,
-            inCall = audio.mode != AudioManager.MODE_NORMAL,
-            musicDevices = audio.getAudioDevicesForAttributes(MUSIC).map { normalizedAddress(it.address) }.toSet(),
-            devicesWithSoundsOnPhone = linkedDevices.withSoundsOnPhone()
-        )
+    private fun facts() = RoutingFacts(
+        canReplay = AlertListener.hasAccess(context),
+        enabled = state.value.enabled,
+        paused = state.value.paused,
+        inCall = audio.mode != AudioManager.MODE_NORMAL,
+        musicDevices = audio.getAudioDevicesForAttributes(MUSIC).map { normalizedAddress(it.address) }.toSet() +
+            setOfNotNull(simulatedMusicDevice),
+        devicesWithSoundsOnPhone = linkedDevices.withSoundsOnPhone()
     )
 
     private companion object {
-        const val TAG = "RoutingControl"
+        const val ENABLED = "routingEnabled"
         const val STOP_DELAY_MS = 1000L
         val MUSIC: AudioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
     }
