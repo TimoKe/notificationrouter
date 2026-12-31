@@ -73,3 +73,9 @@ With several connected devices, only the setting of the one that gets the music 
 - "Pause for now" lasts until the device is gone. It is not stored, so it cannot be forgotten and leave routing off for good. The main switch is stored.
 - Names of linked devices are stored, because Android does not tell them while Bluetooth is off.
 - Android 16 without its first update does not tell apps whether a device is connected. There a device only counts as connected while it gets the music.
+
+## 11. Controls outside the app (31 December 2026)
+
+- The Quick Settings tile is the main switch, and resumes after a pause. When a permission is missing or Android blocks muting, tapping it opens the app, because a tile cannot explain that.
+- Routing's own notification has a "Pause" button. That notification disappears with the pause, so a second one offers "Resume" until the pause ends.
+- App, tile and notifications all read `RoutingControl.state` and `RoutingService.status`, so they cannot disagree.

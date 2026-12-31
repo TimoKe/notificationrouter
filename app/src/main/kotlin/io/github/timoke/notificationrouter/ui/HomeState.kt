@@ -1,13 +1,12 @@
 package io.github.timoke.notificationrouter.ui
 
+import io.github.timoke.notificationrouter.Permission
 import io.github.timoke.notificationrouter.devices.BluetoothState
 import io.github.timoke.notificationrouter.devices.DeviceKind
 import io.github.timoke.notificationrouter.devices.LinkedDevice
 import io.github.timoke.notificationrouter.devices.PairedDevice
 import io.github.timoke.notificationrouter.routing.RoutingState
 import io.github.timoke.notificationrouter.routing.RoutingStatus
-
-enum class Permission { BLUETOOTH, NOTIFICATIONS, NOTIFICATION_ACCESS }
 
 data class DeviceCard(
     val address: String,

@@ -185,6 +185,18 @@ expect_log "Playing on device type 2$" "a notification is replayed with the app 
 music_on_phone
 expect_volume 4 10 "routing stops when the music leaves the device"
 
+step "Quick Settings tile"
+adb shell cmd statusbar add-tile "$app/.shade.RoutingTile"
+routing_on
+home
+adb shell cmd statusbar expand-settings
+sleep 2
+adb shell cmd statusbar click-tile "$app/.shade.RoutingTile"
+expect_volume 4 10 "the tile switches routing off"
+adb shell cmd statusbar click-tile "$app/.shade.RoutingTile"
+expect_volume 0 10 "the tile switches routing on again"
+adb shell cmd statusbar collapse
+
 step "Notification access removed"
 routing_on
 home

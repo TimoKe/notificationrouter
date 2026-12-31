@@ -1,5 +1,6 @@
 package io.github.timoke.notificationrouter.ui
 
+import io.github.timoke.notificationrouter.Permission
 import io.github.timoke.notificationrouter.devices.BluetoothState
 import io.github.timoke.notificationrouter.devices.DeviceKind
 import io.github.timoke.notificationrouter.devices.LinkedDevice

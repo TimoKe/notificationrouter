@@ -7,7 +7,6 @@ import android.bluetooth.BluetoothAdapter
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
@@ -38,13 +37,16 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.timoke.notificationrouter.Permission
 import io.github.timoke.notificationrouter.R
 import io.github.timoke.notificationrouter.RouterApp
 import io.github.timoke.notificationrouter.alert.AlertListener
 import io.github.timoke.notificationrouter.alert.AlertPlayer
 import io.github.timoke.notificationrouter.alert.ReplayVolume
 import io.github.timoke.notificationrouter.devices.bluetoothState
+import io.github.timoke.notificationrouter.missingPermissions
 import io.github.timoke.notificationrouter.routing.RoutingService
+import io.github.timoke.notificationrouter.shade.RoutingTile
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
@@ -67,6 +69,7 @@ fun RouterScreen(app: RouterApp) {
     val status by RoutingService.status.collectAsStateWithLifecycle()
     val routing by app.routingControl.state.collectAsStateWithLifecycle()
     val linked by app.linkedDevices.devices.collectAsStateWithLifecycle()
+    val tileIsAdded by remember { RoutingTile.isAdded(app) }.collectAsStateWithLifecycle()
     val mayUseBluetooth = Permission.BLUETOOTH !in missing
     val bluetooth by remember(mayUseBluetooth) {
         if (mayUseBluetooth) bluetoothState(app) else flowOf(null)
@@ -150,6 +153,8 @@ fun RouterScreen(app: RouterApp) {
             replayVolume.percent = percent
         }
 
+        override fun addTile() = RoutingTile.offer(activity)
+
         override fun playTestSound() {
             player.play(Settings.System.DEFAULT_NOTIFICATION_URI)
             show(R.string.message_test)
@@ -163,7 +168,7 @@ fun RouterScreen(app: RouterApp) {
         ) {
             if (setupDone) {
                 val state = homeState(routing, status, missing, bluetooth, linked, volumeIsStuck)
-                HomeScreen(state, replayVolume.percent, actions)
+                HomeScreen(state, replayVolume.percent, offerTile = !tileIsAdded, actions)
             } else {
                 SetupScreen(
                     setup,
@@ -200,14 +205,6 @@ private fun rememberPermissionRequest(
     }
     return { launcher.launch(permission) }
 }
-
-private fun missingPermissions(context: Context): Set<Permission> = buildSet {
-    if (!context.isGranted(Manifest.permission.BLUETOOTH_CONNECT)) add(Permission.BLUETOOTH)
-    if (!context.isGranted(Manifest.permission.POST_NOTIFICATIONS)) add(Permission.NOTIFICATIONS)
-    if (!AlertListener.hasAccess(context)) add(Permission.NOTIFICATION_ACCESS)
-}
-
-private fun Context.isGranted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
 private fun openNotificationAccess(activity: Activity) = activity.startActivity(
     Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
