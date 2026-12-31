@@ -12,9 +12,10 @@ class RoutingDecisionTest {
         musicOn: Set<String>,
         soundsOnPhone: Set<String> = setOf(speaker),
         canReplay: Boolean = true,
-        forced: Boolean = false,
+        enabled: Boolean = true,
+        paused: Boolean = false,
         inCall: Boolean = false
-    ) = decideRouting(RoutingFacts(canReplay, forced, inCall, musicOn, soundsOnPhone))
+    ) = decideRouting(RoutingFacts(canReplay, enabled, paused, inCall, musicOn, soundsOnPhone))
 
     @Test
     fun `routes when the music device has its sounds on the phone`() {
@@ -52,12 +53,30 @@ class RoutingDecisionTest {
     @Test
     fun `never routes without notification access`() {
         assertEquals(RoutingDecision.DO_NOT_ROUTE, decide(musicOn = setOf(speaker), canReplay = false))
-        assertEquals(RoutingDecision.DO_NOT_ROUTE, decide(musicOn = setOf(speaker), canReplay = false, forced = true))
         assertEquals(RoutingDecision.DO_NOT_ROUTE, decide(musicOn = setOf(speaker), canReplay = false, inCall = true))
     }
 
     @Test
-    fun `routes without any device when turned on by hand`() {
-        assertEquals(RoutingDecision.ROUTE, decide(musicOn = setOf(phone), soundsOnPhone = emptySet(), forced = true))
+    fun `does not route when switched off or paused, also in a call`() {
+        for (inCall in listOf(false, true)) {
+            assertEquals(
+                RoutingDecision.DO_NOT_ROUTE,
+                decide(musicOn = setOf(speaker), enabled = false, inCall = inCall)
+            )
+            assertEquals(
+                RoutingDecision.DO_NOT_ROUTE,
+                decide(musicOn = setOf(speaker), paused = true, inCall = inCall)
+            )
+        }
+    }
+
+    @Test
+    fun `a pause ends when the music leaves the device, but not during a call`() {
+        fun facts(musicOn: String, inCall: Boolean = false) =
+            RoutingFacts(true, true, paused = true, inCall, setOf(musicOn), setOf(speaker))
+
+        assertEquals(false, pauseEnds(facts(musicOn = speaker)))
+        assertEquals(true, pauseEnds(facts(musicOn = phone)))
+        assertEquals(false, pauseEnds(facts(musicOn = phone, inCall = true)))
     }
 }

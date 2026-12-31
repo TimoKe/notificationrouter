@@ -7,6 +7,8 @@ set -euo pipefail
 apk=$1
 app=io.github.timoke.notificationrouter
 listener=$app/$app.alert.AlertListener
+# A linked device that does not exist.
+device=00:11:22:33:44:55
 ring=2
 notification=5
 
@@ -35,7 +37,7 @@ step() {
 }
 
 app_log() {
-  adb logcat -d -t 2000 | grep -E 'RoutingService|RoutingControl|DeviceConnection|NotificationVolume|AudioHardening|AlertListener|ANR in' | tail -n 20 || true
+  adb logcat -d -t 2000 | grep -E 'RoutingService|DeviceConnection|NotificationVolume|AudioHardening|AlertListener|ANR in' | tail -n 20 || true
 }
 
 # expect_volume <level> <seconds to wait> <description>
@@ -73,59 +75,40 @@ on_screen() {
   adb shell cat /sdcard/ui.xml | grep -qF "text=\"$1\""
 }
 
-# tap <text on the screen>
-tap() {
-  local point
-  for _ in $(seq 15); do
-    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
-    point=$(adb shell cat /sdcard/ui.xml | python3 -c '
-import re, sys
-found = re.search("text=\"" + re.escape(sys.argv[1]) + "\"[^>]*bounds=\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]\"", sys.stdin.read())
-if found:
-    left, top, right, bottom = map(int, found.groups())
-    print((left + right) // 2, (top + bottom) // 2)
-' "$1" || true)
-    if [ -n "$point" ]; then
-      # shellcheck disable=SC2086 # Two separate coordinates.
-      adb shell input tap $point
-      return
-    fi
-    sleep 1
-  done
-  stop "'$1' is not on the screen"
-}
+# An emulator has no Bluetooth audio, so a receiver in debug builds pretends that a device gets the music.
+music_on_device() { adb shell am broadcast -n "$app/.SimulateMusicReceiver" --es address "$device" > /dev/null; }
+music_on_phone() { adb shell am broadcast -n "$app/.SimulateMusicReceiver" > /dev/null; }
 
-# The first taps after a cold start of the emulator sometimes get lost. The app's log shows whether it was that.
-# switch_routing <button> <status on the screen afterwards>
-switch_routing() {
-  open_app
-  for _ in 1 2 3; do
-    tap "$1"
-    for _ in 1 2 3; do
-      if on_screen "Routing: $2"; then return; fi
-      sleep 1
-    done
-    echo "note: '$1' had no effect, trying again. Last lines from the app:"
-    app_log
-  done
-  fail "'$1' does not work"
-}
 routing_on() {
-  switch_routing "Force on" ON
+  open_app
+  music_on_device
   expect_volume 0 10 "routing on mutes notifications"
 }
-# Without a linked device that plays music, automatic means off.
-routing_off() { switch_routing Automatic OFF; }
+routing_off() {
+  open_app
+  music_on_phone
+  expect_stopped
+}
+expect_stopped() {
+  for _ in $(seq 10); do
+    if ! adb shell dumpsys activity services "$app" | grep -q RoutingService; then return; fi
+    sleep 1
+  done
+  fail "routing does not stop"
+  app_log
+}
 
 wait_for_boot
 adb install -r "$apk"
 adb shell pm grant "$app" android.permission.BLUETOOTH_CONNECT
 adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
 adb shell cmd notification allow_listener "$listener"
+adb shell cmd companiondevice associate 0 "$app" "$device"
 ring_before=$(volume "$ring")
 
 step "Normal use"
 routing_on
+if on_screen "Sounds play on your phone"; then echo "ok: the app shows that routing is on"; else fail "the app does not show that routing is on"; fi
 if [ "$(volume "$ring")" = "$ring_before" ]; then
   echo "ok: the ringtone volume is unchanged ($ring_before)"
 else
@@ -147,10 +130,10 @@ post() { adb logcat -c; adb shell cmd notification post -t Test "$1" Text > /dev
 # expect_log <pattern> <description>
 expect_log() {
   for _ in $(seq 10); do
-    if adb logcat -d -s AlertListener AlertPlayer DeviceConnection RoutingControl | grep -q "$1"; then echo "ok: $2"; return; fi
+    if adb logcat -d -s AlertListener AlertPlayer DeviceConnection | grep -q "$1"; then echo "ok: $2"; return; fi
     sleep 1
   done
-  adb logcat -d -s AlertListener AlertPlayer DeviceConnection RoutingControl
+  adb logcat -d -s AlertListener AlertPlayer DeviceConnection
   fail "$2: no '$1' in the log"
 }
 expect_no_sound() {
@@ -187,20 +170,20 @@ post silent
 expect_log "NOT_MUTED" "a notification volume of 0 is respected"
 expect_no_sound "nothing plays when the user wanted silence"
 
-step "Linked device connects while the music plays on the phone"
-adb shell cmd companiondevice associate 0 "$app" 00:11:22:33:44:55
-# Opening the app makes Android watch the new link.
-adb shell am force-stop "$app"
-open_app
+step "Linked device connects with the app closed"
 home
-link=$(adb shell cmd companiondevice list 0 | tee /dev/stderr | sed -n 's/.*mId=\([0-9]*\),.*/\1/p' | head -n 1)
+link=$(adb shell cmd companiondevice list 0 | sed -n 's/.*mId=\([0-9]*\),.*/\1/p' | head -n 1)
 adb logcat -c
 # 2 is DevicePresenceEvent.EVENT_BT_CONNECTED.
 adb shell cmd companiondevice simulate-device-event "$link" 2 || true
 expect_log "Linked device event 2" "Android reports that a linked device connects"
-expect_log "Decision: DO_NOT_ROUTE" "a device that does not play the music is ignored"
-expect_volume 4 1 "the notification volume stays the same"
-adb shell cmd companiondevice disassociate 0 "$app" 00:11:22:33:44:55
+expect_volume 4 1 "nothing changes while the music plays on the phone"
+music_on_device
+expect_volume 0 10 "routing starts from the background when the device gets the music"
+post closed
+expect_log "Playing on device type 2$" "a notification is replayed with the app closed"
+music_on_phone
+expect_volume 4 10 "routing stops when the music leaves the device"
 
 step "Notification access removed"
 routing_on
@@ -223,10 +206,8 @@ step "Crash"
 routing_on
 home
 adb shell am crash "$app"
-sleep 15
-echo "volume after the crash: $(volume "$notification")"
-routing_off
-expect_volume 4 10 "the volume can be restored after a crash"
+# The pretended device is gone after the crash, so there is no reason to continue.
+expect_volume 4 60 "the volume comes back after a crash, without opening the app"
 
 step "App update"
 routing_on

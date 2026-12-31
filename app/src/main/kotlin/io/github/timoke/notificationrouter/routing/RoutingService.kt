@@ -104,10 +104,9 @@ class RoutingService : Service() {
         /**
          * Puts the volume back when routing ended before it could, for example by a forced stop.
          * Only works while the app is visible, because no service is involved.
+         * Returns false when the volume is still muted without a reason.
          */
-        fun restoreWhileVisible(context: Context) {
-            if (status.value == RoutingStatus.OFF) restoreNow(context)
-        }
+        fun restoreWhileVisible(context: Context): Boolean = status.value != RoutingStatus.OFF || restoreNow(context)
 
         /** Does the same from the background, where Android only accepts the change from a foreground service. */
         fun restoreFromBackground(context: Context) {

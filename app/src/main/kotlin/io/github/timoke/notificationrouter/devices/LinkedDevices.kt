@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.asStateFlow
 
 data class LinkedDevice(
     val address: String,
+    /** The last known name, because Android only tells it while Bluetooth is on. Null if it was never seen. */
+    val name: String?,
+    val kind: DeviceKind,
     /** False is "Normal": Android plays notification sounds where it always does. */
     val soundsOnPhone: Boolean
 )
@@ -73,6 +76,18 @@ class LinkedDevices(private val context: Context) {
         refresh()
     }
 
+    /** Keeps the names of linked devices for when Bluetooth is off. */
+    fun remember(paired: List<PairedDevice>) {
+        prefs.edit {
+            for (device in paired) {
+                if (devices.value.none { it.address == device.address }) continue
+                putString(NAME + device.address, device.name)
+                putString(KIND + device.address, device.kind.name)
+            }
+        }
+        refresh()
+    }
+
     fun setSoundsOnPhone(address: String, value: Boolean) {
         prefs.edit { putBoolean(address, value) }
         refresh()
@@ -90,8 +105,14 @@ class LinkedDevices(private val context: Context) {
     }
 
     private fun read() = associations().mapNotNull { it.address }.distinct().map {
-        // Someone links a device because they want the sounds on the phone.
-        LinkedDevice(it, soundsOnPhone = prefs.getBoolean(it, true))
+        LinkedDevice(
+            address = it,
+            name = prefs.getString(NAME + it, null),
+            kind = DeviceKind.entries.find { kind -> kind.name == prefs.getString(KIND + it, null) }
+                ?: DeviceKind.SPEAKER,
+            // Someone links a device because they want the sounds on the phone.
+            soundsOnPhone = prefs.getBoolean(it, true)
+        )
     }
 
     private fun associations(): List<AssociationInfo> = manager.myAssociations
@@ -101,5 +122,7 @@ class LinkedDevices(private val context: Context) {
 
     private companion object {
         const val TAG = "LinkedDevices"
+        const val NAME = "name "
+        const val KIND = "kind "
     }
 }

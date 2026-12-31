@@ -16,7 +16,7 @@ import io.github.timoke.notificationrouter.routing.routingControl
 /** Replays the sound of each notification that would have been heard without routing. */
 class AlertListener : NotificationListenerService() {
     private val seen = mutableSetOf<String>()
-    private val player by lazy { AlertPlayer(this) }
+    private val player by lazy { AlertPlayer(this) { RoutingService.status.value == RoutingStatus.ON } }
 
     override fun onListenerConnected() {
         seen.clear()

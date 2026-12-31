@@ -64,4 +64,12 @@ With several connected devices, only the setting of the one that gets the music 
 - Routing starts at once but stops a second late. Switching between two devices looks like a disconnect first, and the notification volume should not jump up and down.
 - During a call nothing changes, because Android then sends media wherever the call goes.
 - Devices are compared by Bluetooth address. Earbuds with LE Audio have one address per bud, so they may need more than this.
-- The emulator has no Bluetooth audio. Its test only proves that Android wakes the app for a linked device, not that routing starts.
+- The emulator has no Bluetooth audio. A receiver that only exists in debug builds pretends that a linked device gets the music, so the emulator test covers everything except the detection itself.
+
+## 10. The app shows its own state (31 December 2026)
+
+- `homeState` turns all facts into one state in plain Kotlin, and the screens only draw it. That makes every situation of the [prototype](https://claude.ai/artifact/5eKJE6MX56MuuLq6w9VVXG) testable without Bluetooth.
+- Notifications are optional. Setup goes on after a no, because the app itself also shows when muting is blocked or the volume could not be restored.
+- "Pause for now" lasts until the device is gone. It is not stored, so it cannot be forgotten and leave routing off for good. The main switch is stored.
+- Names of linked devices are stored, because Android does not tell them while Bluetooth is off.
+- Android 16 without its first update does not tell apps whether a device is connected. There a device only counts as connected while it gets the music.
