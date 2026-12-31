@@ -1,0 +1,19 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "schedule:weekly"],
+  "timezone": "Europe/Amsterdam",
+  "minimumReleaseAge": "7 days",
+  "packageRules": [
+    {
+      "description": "These have to move together",
+      "groupName": "Kotlin and Android build tools",
+      "matchPackageNames": ["org.jetbrains.kotlin**", "com.android.application", "com.android.tools.build**", "gradle"]
+    },
+    {
+      "description": "Patch updates merge themselves once all checks pass",
+      "matchUpdateTypes": ["patch"],
+      "matchCurrentVersion": "!/^0/",
+      "automerge": true
+    }
+  ]
+}
