@@ -58,11 +58,7 @@ class AlertPlayer(private val context: Context) {
             val gain = gainFor(ReplayVolume(context).percent)
             next.setVolume(gain, gain)
             next.addOnRoutingChangedListener({ Log.i(TAG, "Playing on device type ${it.routedDevice?.type}") }, main)
-            next.setOnPreparedListener {
-                it.start()
-                // A channel can have a complete song as its sound.
-                main.postDelayed({ if (player === it) finish() }, MAX_DURATION)
-            }
+            next.setOnPreparedListener { it.start() }
             next.setOnCompletionListener { finish() }
             next.setOnErrorListener { _, what, extra ->
                 Log.w(TAG, "Player error $what/$extra")
@@ -70,6 +66,8 @@ class AlertPlayer(private val context: Context) {
                 true
             }
             next.prepareAsync()
+            // A channel can have a complete song as its sound, or one that never finishes loading.
+            main.postDelayed({ if (player === next) finish() }, MAX_DURATION)
         } catch (e: IOException) {
             cannotOpen(sound, e)
         } catch (e: RuntimeException) {
