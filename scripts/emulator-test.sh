@@ -14,7 +14,7 @@ fail() { echo "FAILED: $*"; failures=$((failures + 1)); }
 stop() { echo "STOPPED: $*"; exit 1; }
 
 volume() { adb shell cmd media_session volume --stream "$1" --get | sed -n 's/.*volume is \([0-9]*\).*/\1/p'; }
-# Android 17 ignores "cmd media_session volume --set", which counts as a change from the background.
+# On the Android 17 emulator, "cmd media_session volume --set" had no effect.
 set_volume() {
   adb shell cmd audio set-volume "$notification" "$1"
   for _ in $(seq 10); do
