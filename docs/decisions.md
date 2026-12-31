@@ -19,7 +19,7 @@ Consequence: the replay cannot use the notification volume, because that is 0. T
 
 Android 17 ignores background playback and volume changes unless the app has a foreground service. Apps that target API 37 also need that service to have "while in use" capability, which a service started in the background generally does not get. See [Background audio hardening](https://developer.android.com/about/versions/17/changes/bg-audio).
 
-We compile against 37 but target 36 for now. This is temporary: Google Play is expected to require target 37 for new apps and updates from August 2027. Routing therefore also has to work under the stricter rule, which `adb shell cmd audio set-enable-hardening enable` applies to every app on the phone. Whether a service started by Companion Device Manager passes is still to be tested. The fallback is that the user opens the app once after a reboot.
+We compile against 37 but target 36 for now. This is temporary: Google Play is expected to require target 37 for new apps and updates from August 2027. The first version does not have to meet the stricter rule. Before a store release, test whether a service started by Companion Device Manager passes it: `adb shell cmd audio set-enable-hardening enable` applies the rule to every app on the phone. The fallback is that the user opens the app once after a reboot.
 
 ## 3. Link devices through Companion Device Manager (31 December 2026)
 
@@ -35,4 +35,4 @@ The app should end up in the Play Store, so we avoid what would block it:
 
 - No `QUERY_ALL_PACKAGES`. Google only [allows it](https://support.google.com/googleplay/android-developer/answer/10158779) when seeing all apps is part of the core purpose. If a sound inside another app cannot be opened, we play the phone's default notification sound.
 - Notification content stays on the phone and is never stored.
-- The signing key of the test builds is not the store key. The store release gets a new key that only Timo holds.
+- Timo generated the signing key and holds the only copy outside GitHub's secrets. It can later serve as the upload key, while Google Play manages the key that signs the published app.

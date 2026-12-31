@@ -23,9 +23,9 @@ android {
         System.getenv("SIGNING_KEYSTORE")?.takeIf { it.isNotBlank() }?.let { path ->
             getByName("debug") {
                 storeFile = file(path)
-                storePassword = "android"
+                storePassword = System.getenv("SIGNING_KEYSTORE_PASSWORD")
                 keyAlias = "notificationrouter"
-                keyPassword = "android"
+                keyPassword = System.getenv("SIGNING_KEYSTORE_PASSWORD")
             }
         }
     }

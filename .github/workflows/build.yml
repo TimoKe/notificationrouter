@@ -24,7 +24,7 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
 
-      # Pull requests from forks have no access to the secret and get a temporary key.
+      # Pull requests from forks have no access to the secrets and get a temporary key.
       - name: Load signing key
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
@@ -37,6 +37,8 @@ jobs:
           echo "SIGNING_KEYSTORE=$RUNNER_TEMP/signing.keystore" >> "$GITHUB_ENV"
 
       - name: Check formatting, lint, test and build
+        env:
+          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
         run: ./gradlew --continue spotlessCheck lintDebug testDebugUnitTest assembleDebug
 
       - run: mv app/build/outputs/apk/debug/app-debug.apk notificationrouter.apk
