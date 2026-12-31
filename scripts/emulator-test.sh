@@ -1,0 +1,162 @@
+#!/usr/bin/env bash
+# Checks on a running emulator that the notification volume always comes back.
+# Sound routing to a Bluetooth device can only be tested on a phone.
+# Usage: scripts/emulator-test.sh <apk>
+set -euo pipefail
+
+apk=$1
+app=io.github.timoke.notificationrouter
+ring=2
+notification=5
+
+failures=0
+fail() { echo "FAILED: $*"; failures=$((failures + 1)); }
+stop() { echo "STOPPED: $*"; exit 1; }
+
+volume() { adb shell cmd media_session volume --stream "$1" --get | sed -n 's/.*volume is \([0-9]*\).*/\1/p'; }
+# On the Android 17 emulator, "cmd media_session volume --set" had no effect.
+set_volume() {
+  adb shell cmd audio set-volume "$notification" "$1"
+  for _ in $(seq 10); do
+    if [ "$(volume "$notification")" = "$1" ]; then return; fi
+    sleep 1
+  done
+  adb shell cmd audio help | grep -i volume || true
+  stop "cannot set the notification volume to $1"
+}
+
+# Every step starts with routing off and the volume at 4, also when the previous step failed.
+step() {
+  echo
+  echo "== $*"
+  open_app
+  tap "Routing off"
+  sleep 1
+  set_volume 4
+}
+
+# expect_volume <level> <seconds to wait> <description>
+expect_volume() {
+  local level
+  for _ in $(seq "$2"); do
+    level=$(volume "$notification" || true)
+    if [ "$level" = "$1" ]; then echo "ok: $3 (volume $level)"; return; fi
+    sleep 1
+  done
+  fail "$3: the notification volume is '$level' instead of $1"
+}
+
+wait_for_boot() {
+  timeout 120 adb wait-for-device
+  timeout 400 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+  # The audio and package services can be a little later than the boot flag.
+  for _ in $(seq 60); do
+    if [ -n "$(volume "$notification" 2> /dev/null || true)" ]; then return; fi
+    sleep 2
+  done
+  stop "the emulator did not start"
+}
+
+open_app() { adb shell am start -W -n "$app/.MainActivity" > /dev/null; }
+home() { adb shell input keyevent HOME; sleep 1; }
+
+# tap <text on the screen>
+tap() {
+  local point
+  for _ in $(seq 15); do
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
+    point=$(adb shell cat /sdcard/ui.xml | python3 -c '
+import re, sys
+found = re.search("text=\"" + re.escape(sys.argv[1]) + "\"[^>]*bounds=\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]\"", sys.stdin.read())
+if found:
+    left, top, right, bottom = map(int, found.groups())
+    print((left + right) // 2, (top + bottom) // 2)
+' "$1" || true)
+    if [ -n "$point" ]; then
+      # shellcheck disable=SC2086 # Two separate coordinates.
+      adb shell input tap $point
+      return
+    fi
+    sleep 1
+  done
+  stop "'$1' is not on the screen"
+}
+
+routing_on() {
+  open_app
+  tap "Routing on"
+  expect_volume 0 10 "routing on mutes notifications"
+}
+routing_off() { open_app; tap "Routing off"; }
+
+wait_for_boot
+adb install -r "$apk"
+adb shell pm grant "$app" android.permission.BLUETOOTH_CONNECT
+adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+ring_before=$(volume "$ring")
+
+step "Normal use"
+routing_on
+if [ "$(volume "$ring")" = "$ring_before" ]; then
+  echo "ok: the ringtone volume is unchanged ($ring_before)"
+else
+  fail "the ringtone volume changed"
+fi
+routing_off
+expect_volume 4 10 "routing off restores the volume"
+
+step "Volume changed by the user during routing"
+routing_on
+set_volume 2
+routing_off
+sleep 3
+expect_volume 2 1 "the user's volume is kept"
+
+step "Forced stop"
+routing_on
+home
+adb shell am force-stop "$app"
+sleep 3
+expect_volume 0 1 "nothing can restore it while the app is stopped"
+open_app
+expect_volume 4 10 "opening the app restores the volume"
+
+step "Crash"
+routing_on
+home
+adb shell am crash "$app"
+sleep 15
+echo "volume after the crash: $(volume "$notification")"
+routing_off
+expect_volume 4 10 "the volume can be restored after a crash"
+
+step "App update"
+routing_on
+home
+adb install -r "$apk"
+expect_volume 4 60 "the volume comes back after an update, without opening the app"
+
+step "Bluetooth permission revoked"
+routing_on
+home
+adb shell pm revoke "$app" android.permission.BLUETOOTH_CONNECT
+sleep 15
+echo "volume after revoking: $(volume "$notification")"
+open_app
+expect_volume 4 10 "opening the app restores the volume"
+adb shell pm grant "$app" android.permission.BLUETOOTH_CONNECT
+
+step "Reboot"
+routing_on
+home
+adb reboot
+sleep 10
+wait_for_boot
+expect_volume 4 120 "the volume comes back after a reboot, without opening the app"
+
+echo
+if [ "$failures" -gt 0 ]; then
+  echo "$failures checks failed."
+  exit 1
+fi
+echo "All checks passed."

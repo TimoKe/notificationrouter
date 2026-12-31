@@ -1,0 +1,69 @@
+name: Emulator
+
+on:
+  pull_request:
+    paths:
+      - app/**
+      - gradle/**
+      - scripts/emulator-test.sh
+      - .github/workflows/emulator.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: system-images;android-37.2;google_apis;x86_64
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew assembleDebug
+
+      - name: Start the emulator
+        run: |
+          # Otherwise avdmanager and the emulator look in different folders on this runner.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$sdk/sdkmanager" --licenses > /dev/null || true
+          "$sdk/sdkmanager" emulator platform-tools "$IMAGE" > /dev/null
+          echo no | "$sdk/avdmanager" create avd --name test --package "$IMAGE" --device pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-snapshot -no-boot-anim \
+            -gpu swiftshader_indirect -memory 4096 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          if ! timeout 120 "$ANDROID_HOME/platform-tools/adb" wait-for-device; then
+            cat "$RUNNER_TEMP/emulator.log"
+            exit 1
+          fi
+
+      - run: scripts/emulator-test.sh app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Save the logs
+        if: failure()
+        run: |
+          mkdir -p logs
+          tail -n 40 "$RUNNER_TEMP/emulator.log" || true
+          cp "$RUNNER_TEMP/emulator.log" logs/ || true
+          timeout 60 adb logcat -d > logs/logcat.txt || true
+          timeout 60 adb exec-out screencap -p > logs/screen.png || true
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: emulator-logs
+          path: logs
+          if-no-files-found: ignore
