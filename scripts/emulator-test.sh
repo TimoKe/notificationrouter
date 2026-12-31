@@ -35,7 +35,7 @@ step() {
 }
 
 app_log() {
-  adb logcat -d -t 2000 | grep -E 'RoutingService|NotificationVolume|AudioHardening|AlertListener|ANR in' | tail -n 20 || true
+  adb logcat -d -t 2000 | grep -E 'RoutingService|RoutingControl|DeviceConnection|NotificationVolume|AudioHardening|AlertListener|ANR in' | tail -n 20 || true
 }
 
 # expect_volume <level> <seconds to wait> <description>
@@ -111,10 +111,11 @@ switch_routing() {
   fail "'$1' does not work"
 }
 routing_on() {
-  switch_routing "Routing on" ON
+  switch_routing "Force on" ON
   expect_volume 0 10 "routing on mutes notifications"
 }
-routing_off() { switch_routing "Routing off" OFF; }
+# Without a linked device that plays music, automatic means off.
+routing_off() { switch_routing Automatic OFF; }
 
 wait_for_boot
 adb install -r "$apk"
@@ -146,10 +147,10 @@ post() { adb logcat -c; adb shell cmd notification post -t Test "$1" Text > /dev
 # expect_log <pattern> <description>
 expect_log() {
   for _ in $(seq 10); do
-    if adb logcat -d -s AlertListener AlertPlayer | grep -q "$1"; then echo "ok: $2"; return; fi
+    if adb logcat -d -s AlertListener AlertPlayer DeviceConnection RoutingControl | grep -q "$1"; then echo "ok: $2"; return; fi
     sleep 1
   done
-  adb logcat -d -s AlertListener AlertPlayer
+  adb logcat -d -s AlertListener AlertPlayer DeviceConnection RoutingControl
   fail "$2: no '$1' in the log"
 }
 expect_no_sound() {
@@ -185,6 +186,21 @@ home
 post silent
 expect_log "NOT_MUTED" "a notification volume of 0 is respected"
 expect_no_sound "nothing plays when the user wanted silence"
+
+step "Linked device connects while the music plays on the phone"
+adb shell cmd companiondevice associate 0 "$app" 00:11:22:33:44:55
+# Opening the app makes Android watch the new link.
+adb shell am force-stop "$app"
+open_app
+home
+link=$(adb shell cmd companiondevice list 0 | tee /dev/stderr | sed -n 's/.*mId=\([0-9]*\),.*/\1/p' | head -n 1)
+adb logcat -c
+# 2 is DevicePresenceEvent.EVENT_BT_CONNECTED.
+adb shell cmd companiondevice simulate-device-event "$link" 2 || true
+expect_log "Linked device event 2" "Android reports that a linked device connects"
+expect_log "Decision: DO_NOT_ROUTE" "a device that does not play the music is ignored"
+expect_volume 4 1 "the notification volume stays the same"
+adb shell cmd companiondevice disassociate 0 "$app" 00:11:22:33:44:55
 
 step "Notification access removed"
 routing_on

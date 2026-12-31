@@ -11,6 +11,7 @@ import android.util.Log
 import io.github.timoke.notificationrouter.routing.RoutingService
 import io.github.timoke.notificationrouter.routing.RoutingStatus
 import io.github.timoke.notificationrouter.routing.notificationMuter
+import io.github.timoke.notificationrouter.routing.routingControl
 
 /** Replays the sound of each notification that would have been heard without routing. */
 class AlertListener : NotificationListenerService() {
@@ -20,6 +21,8 @@ class AlertListener : NotificationListenerService() {
     override fun onListenerConnected() {
         seen.clear()
         activeNotifications.orEmpty().mapTo(seen) { it.key }
+        // The user may have just granted the access that routing was waiting for.
+        routingControl.update()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
@@ -54,12 +57,12 @@ class AlertListener : NotificationListenerService() {
         allowedByDoNotDisturb = ranking.matchesInterruptionFilter(),
         isUpdate = isUpdate,
         alertsOnlyOnce = notification.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0,
-        group = groupRole(notification),
+        group = groupRoleOf(notification),
         phoneIsSilent = getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL,
         mutedByRouting = notificationMuter(this).hidesSounds
     )
 
-    private fun groupRole(notification: Notification) = groupRole(
+    private fun groupRoleOf(notification: Notification) = groupRole(
         inGroup = notification.group != null,
         isSummary = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0,
         alerting = when (notification.groupAlertBehavior) {

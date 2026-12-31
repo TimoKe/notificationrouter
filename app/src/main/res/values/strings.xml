@@ -11,8 +11,13 @@
     <!-- Temporary screen, until the settings screen is built. -->
     <string name="temporary_title">Temporary test screen</string>
     <string name="temporary_state">Routing: %1$s</string>
-    <string name="temporary_start">Routing on</string>
-    <string name="temporary_stop">Routing off</string>
+    <string name="temporary_force">Force on</string>
+    <string name="temporary_automatic">Automatic</string>
+    <string name="temporary_permissions">Allow Bluetooth and notifications</string>
+    <string name="temporary_devices">Paired audio devices</string>
+    <string name="temporary_link">Link</string>
+    <string name="temporary_unlink">Unlink</string>
+    <string name="temporary_on_phone">Sounds on the phone</string>
     <string name="temporary_access">Notification access</string>
     <string name="temporary_volume">Volume of the replayed sounds</string>
 </resources>
