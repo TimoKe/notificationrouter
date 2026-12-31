@@ -35,4 +35,4 @@ The app should end up in the Play Store, so we avoid what would block it:
 
 - No `QUERY_ALL_PACKAGES`. Google only [allows it](https://support.google.com/googleplay/android-developer/answer/10158779) when seeing all apps is part of the core purpose. If a sound inside another app cannot be opened, we play the phone's default notification sound.
 - Notification content stays on the phone and is never stored.
-- Timo generated the signing key and holds the only copy outside GitHub's secrets. It can later serve as the upload key, while Google Play manages the key that signs the published app.
+- The signing key in GitHub's secrets is for test builds only, because every build of a branch can use it. The store release gets a separate upload key that normal builds cannot reach.
