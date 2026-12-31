@@ -13,6 +13,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.util.Log
+import androidx.annotation.StringRes
 import io.github.timoke.notificationrouter.MainActivity
 import io.github.timoke.notificationrouter.R
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +33,7 @@ class RoutingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
             // Android demands this for every start, also when the service is already running.
-            enterForeground(status.value)
+            enterForeground(R.string.status_adjusting)
         } catch (e: ForegroundServiceStartNotAllowedException) {
             // Can happen when Android restarts the service after a crash. The saved volume stays for a later restore.
             Log.e(TAG, "Android does not allow the restart from the background", e)
@@ -40,56 +41,36 @@ class RoutingService : Service() {
             return START_NOT_STICKY
         }
         if (intent?.action == ACTION_RESTORE && status.value == RoutingStatus.OFF) {
-            muter.restore()
+            // Restores in onDestroy.
             stopSelf(startId)
             return START_NOT_STICKY
         }
         // A restore that arrives while routing is on is outdated, and muting again is harmless.
         // Without an intent, Android restarted the service after a crash, and routing continues.
         mutableStatus.value = if (muter.mute()) RoutingStatus.ON else RoutingStatus.MUTE_BLOCKED
-        enterForeground(status.value)
+        val text = if (status.value == RoutingStatus.ON) R.string.status_on else R.string.status_mute_blocked
+        enterForeground(text)
         return START_STICKY
     }
 
     override fun onDestroy() {
         // Still in the foreground here, so Android accepts the change.
-        muter.restore()
+        if (!muter.restore()) askToOpenApp(this)
         mutableStatus.value = RoutingStatus.OFF
         super.onDestroy()
     }
 
-    private fun enterForeground(status: RoutingStatus) = startForeground(
+    private fun enterForeground(@StringRes text: Int) = startForeground(
         NOTIFICATION_ID,
-        statusNotification(status),
+        statusNotification(this, text).setOngoing(true).build(),
         ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
     )
-
-    private fun statusNotification(status: RoutingStatus): Notification {
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, getString(R.string.status_channel), NotificationManager.IMPORTANCE_LOW)
-        )
-        val text = when (status) {
-            RoutingStatus.MUTE_BLOCKED -> R.string.status_mute_blocked
-            RoutingStatus.ON, RoutingStatus.OFF -> R.string.status_on
-        }
-        val openApp = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE
-        )
-        return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_phone_speaker)
-            .setContentTitle(getString(text))
-            .setContentIntent(openApp)
-            .setOngoing(true)
-            .build()
-    }
 
     companion object {
         private const val TAG = "RoutingService"
         private const val CHANNEL = "status"
         private const val NOTIFICATION_ID = 1
+        private const val RESTORE_NOTIFICATION_ID = 2
         private const val ACTION_RESTORE = "restore"
 
         private val mutableStatus = MutableStateFlow(RoutingStatus.OFF)
@@ -112,14 +93,16 @@ class RoutingService : Service() {
         /** Does the same from the background, where Android only accepts the change from a foreground service. */
         fun restoreFromBackground(context: Context) {
             if (status.value != RoutingStatus.OFF || !hasSavedVolume(context)) return
+            if (!mayRun(context)) {
+                askToOpenApp(context)
+                return
+            }
             launch(context, Intent(context, RoutingService::class.java).setAction(ACTION_RESTORE))
         }
 
         private fun launch(context: Context, intent: Intent) {
             // Once started, a service that cannot enter the foreground crashes the app.
-            if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) !=
-                PackageManager.PERMISSION_GRANTED
-            ) {
+            if (!mayRun(context)) {
                 Log.w(TAG, "Not started, the Bluetooth permission is missing")
                 return
             }
@@ -128,6 +111,37 @@ class RoutingService : Service() {
             } catch (e: ForegroundServiceStartNotAllowedException) {
                 Log.e(TAG, "Android does not allow starting from the background", e)
             }
+        }
+
+        private fun mayRun(context: Context) =
+            context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+
+        /** The phone would stay muted without anyone noticing. Opening the app restores the volume. */
+        private fun askToOpenApp(context: Context) {
+            context.getSystemService(NotificationManager::class.java).notify(
+                RESTORE_NOTIFICATION_ID,
+                statusNotification(context, R.string.status_restore_failed).setAutoCancel(true).build()
+            )
+        }
+
+        private fun statusNotification(context: Context, @StringRes text: Int): Notification.Builder {
+            context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL,
+                    context.getString(R.string.status_channel),
+                    NotificationManager.IMPORTANCE_LOW
+                )
+            )
+            val openApp = PendingIntent.getActivity(
+                context,
+                0,
+                Intent(context, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE
+            )
+            return Notification.Builder(context, CHANNEL)
+                .setSmallIcon(R.drawable.ic_phone_speaker)
+                .setContentTitle(context.getString(text))
+                .setContentIntent(openApp)
         }
     }
 }

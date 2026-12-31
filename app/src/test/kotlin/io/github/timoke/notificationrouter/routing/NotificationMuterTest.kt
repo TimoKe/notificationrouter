@@ -86,8 +86,8 @@ class NotificationMuterTest {
         volume.ignoresRequests = true
 
         assertFalse(muter.mute())
-        assertTrue(muter.restore())
         assertEquals(5, volume.level)
+        assertNull(saved.level)
     }
 
     @Test

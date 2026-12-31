@@ -39,6 +39,6 @@ The app should end up in the Play Store, so we avoid what would block it:
 
 ## 6. The user's own volume change wins (31 December 2026)
 
-If the notification volume is no longer 0 when routing stops, the user changed it during routing. We then leave it alone and forget the saved value.
+If the notification volume is no longer 0 when routing stops, the user changed it during routing. We then leave it alone and forget the saved value. A user who turns it down to 0 cannot be told apart from our own muting, so in that case the old volume comes back.
 
 A crash restarts the service, which continues routing with the saved value. A reboot or app update does not, so `RestoreReceiver` restores the volume afterwards. After a forced stop Android blocks everything until the user opens the app, and the volume is restored at that moment.

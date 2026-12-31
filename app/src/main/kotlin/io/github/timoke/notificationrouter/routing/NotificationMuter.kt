@@ -21,7 +21,10 @@ class NotificationMuter(private val volume: NotificationVolume, private val save
         // At 0 with a saved level, an earlier run never got to restore it. That saved level is still the real one.
         if (current != 0 || saved.level == null) saved.level = current
         volume.request(0)
-        return volume.level == 0
+        val muted = volume.level == 0
+        // The volume never changed, so there is nothing to put back later.
+        if (!muted) saved.level = null
+        return muted
     }
 
     /** Returns whether nothing is left to restore. */
