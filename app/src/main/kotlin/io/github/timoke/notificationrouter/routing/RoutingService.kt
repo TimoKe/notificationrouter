@@ -16,6 +16,7 @@ import android.util.Log
 import androidx.annotation.StringRes
 import io.github.timoke.notificationrouter.MainActivity
 import io.github.timoke.notificationrouter.R
+import io.github.timoke.notificationrouter.alert.AlertListener
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,9 +51,16 @@ class RoutingService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
+        if (!AlertListener.hasAccess(this)) {
+            // Muting without replaying would make the user miss notifications.
+            Log.w(TAG, "Not routing, notification access is missing")
+            stopSelf()
+            return START_NOT_STICKY
+        }
         // A restore that arrives while routing is on is outdated, and muting again is harmless.
         // Without an intent, Android restarted the service after a crash, and routing continues.
         mutableStatus.value = if (muter.mute()) RoutingStatus.ON else RoutingStatus.MUTE_BLOCKED
+        Log.i(TAG, "Started, status ${status.value}")
         val text = if (status.value == RoutingStatus.ON) R.string.status_on else R.string.status_mute_blocked
         enterForeground(text)
         return START_STICKY
@@ -60,7 +68,9 @@ class RoutingService : Service() {
 
     override fun onDestroy() {
         // Still in the foreground here, so Android accepts the change.
-        if (!restoreNow(this)) askToOpenApp(this)
+        val restored = restoreNow(this)
+        Log.i(TAG, "Stopped, volume restored: $restored")
+        if (!restored) askToOpenApp(this)
         mutableStatus.value = RoutingStatus.OFF
         super.onDestroy()
     }

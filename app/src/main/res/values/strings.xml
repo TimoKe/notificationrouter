@@ -13,4 +13,6 @@
     <string name="temporary_state">Routing: %1$s</string>
     <string name="temporary_start">Routing on</string>
     <string name="temporary_stop">Routing off</string>
+    <string name="temporary_access">Notification access</string>
+    <string name="temporary_volume">Volume of the replayed sounds</string>
 </resources>

@@ -41,8 +41,16 @@ The app should end up in the Play Store, so we avoid what would block it:
 
 If the notification volume is no longer 0 when routing stops, the user changed it during routing. We then leave it alone and forget the saved value. A user who turns it down to 0 cannot be told apart from our own muting, so in that case the old volume comes back.
 
-A crash restarts the service, which continues routing with the saved value. A reboot or app update does not, so `RestoreReceiver` restores the volume afterwards. After a forced stop Android blocks everything until the user opens the app, and the volume is restored at that moment.
+A crash restarts the service, which continues routing with the saved value. A reboot or app update does not, so `RestoreReceiver` restores the volume afterwards. After a forced stop the volume is restored at the latest when the user opens the app. On the emulator it came back by itself once the app had notification access, presumably because Android wakes the listener.
 
 ## 7. One fixed icon color (31 December 2026)
 
 The app itself follows the phone's theme colors, but the launcher and the Play Store need a fixed icon. It is a phone with a bell in black and yellow. With themed icons switched on, Android recolors it through the monochrome layer.
+
+## 8. How sounds are replayed (31 December 2026)
+
+- A sound is only replayed when routing is what mutes it. If the notification volume was already 0, or the phone is on vibrate or silent, the user wanted silence. If the user raises the volume during routing, Android plays the original again and a replay would double it.
+- Without notification access nothing can be replayed, so routing does not start, and stops when the access is removed.
+- Sounds never cut each other off. At most two wait, the same sound waits only once, and each stops after 10 seconds. The same sound within a second counts as one alert, because some apps post a message together with its group summary.
+- The replay volume comes on top of the phone's own media volume. If that is 0 on the phone speaker, the replay is silent too.
+- Without `QUERY_ALL_PACKAGES` (decision 5), Android can refuse to open a sound that is packaged inside another app. The phone's default notification sound plays instead.
