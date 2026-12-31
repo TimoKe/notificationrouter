@@ -44,4 +44,4 @@ The APK ends up in `app/build/outputs/apk/debug/`. Install it with `adb install 
 4. Open one pull request per issue with `Closes #<number>`. List what can only be checked on a phone, with steps.
 5. Record a new design choice in `docs/decisions.md`.
 
-Sound routing cannot be verified in CI or an emulator. Never claim it works without a test on the phone.
+The `Emulator` workflow checks on Android 17 that the notification volume always comes back (`scripts/emulator-test.sh`). Sound routing cannot be verified in CI or an emulator. Never claim it works without a test on the phone.
