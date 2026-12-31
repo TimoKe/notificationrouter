@@ -53,8 +53,18 @@ jobs:
 
       - run: scripts/emulator-test.sh app/build/outputs/apk/debug/app-debug.apk
 
-      # Last, because it removes the app.
-      - run: ./gradlew connectedDebugAndroidTest
+      # Without Gradle, because connectedDebugAndroidTest also succeeds when it cannot install the tests.
+      - name: Run the screen tests
+        run: |
+          set -o pipefail
+          adb install -r app/build/outputs/apk/debug/app-debug.apk
+          adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell input keyevent WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell am instrument -w \
+            io.github.timoke.notificationrouter.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/screen-tests.log"
+          # "am instrument" does not report failures through its exit code.
+          grep -q '^OK (' "$RUNNER_TEMP/screen-tests.log"
 
       - name: Save the logs
         if: failure()
