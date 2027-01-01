@@ -47,7 +47,7 @@ class RoutingControl(private val context: Context, private val linkedDevices: Li
     private val mutableState = MutableStateFlow(RoutingState(enabled = prefs.getBoolean(ENABLED, true)))
     val state: StateFlow<RoutingState> = mutableState.asStateFlow()
 
-    /** Stands in for a Bluetooth device that plays music, because an emulator has none. Only debug builds set it. */
+    /** Stands in for a Bluetooth device that plays music in the emulator test. Only debug builds set it. */
     var simulatedMusicDevice: String? = null
         set(value) {
             field = value

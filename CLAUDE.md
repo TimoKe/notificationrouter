@@ -45,4 +45,4 @@ The APK ends up in `app/build/outputs/apk/debug/`. Install it with `adb install 
 4. Open one pull request per issue with `Closes #<number>`. List what can only be checked on a phone, with steps.
 5. Record a new design choice in `docs/decisions.md`.
 
-The `Emulator` workflow runs the screen tests in `app/src/androidTest`, and checks on Android 17 when sounds are replayed, and that the notification volume always comes back (`scripts/emulator-test.sh`). Sound routing to a Bluetooth device cannot be verified in CI or an emulator. Never claim it works without a test on the phone.
+The `Emulator` workflow runs the screen tests in `app/src/androidTest`, and checks on Android 17 when sounds are replayed, and that the notification volume always comes back (`scripts/emulator-test.sh`). It also connects a virtual Bluetooth speaker and switches it on and off. How it sounds and whether the music stays undisturbed cannot be verified there. Never claim that works without a test on the phone.

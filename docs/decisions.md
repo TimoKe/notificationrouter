@@ -64,7 +64,7 @@ With several connected devices, only the setting of the one that gets the music 
 - Routing stops a second later than it starts. Switching between two devices looks like a disconnect first, and the notification volume should not jump up and down.
 - During a call nothing changes, because Android then sends media wherever the call goes.
 - Devices are compared by Bluetooth address. Earbuds with LE Audio have one address per bud, so they may need more than this.
-- The emulator has no Bluetooth audio. A receiver that only exists in debug builds pretends that a linked device gets the music, so the emulator test covers everything except the detection itself.
+- In most steps of the emulator test, a receiver that only exists in debug builds pretends that a linked device gets the music. One step uses a virtual speaker for the detection itself (decision 15).
 
 ## 10. The app shows its own state (31 December 2026)
 
@@ -102,3 +102,12 @@ Android keeps a separate notification volume for each output, such as the phone 
 ## 14. On or off, no pause (1 January 2027)
 
 The app first had a "Pause for now" that ended when the device disconnected. Next to the main switch, users would not understand the difference, so there is only the switch. The price is that routing stays off until the user turns it on again. The tile shows that it is off.
+
+## 15. A virtual Bluetooth speaker in the emulator test (1 January 2027)
+
+The bug behind decision 13 only appears when sound moves between two outputs, and the emulator test only pretended that it did. Google's [Bumble](https://google.github.io/bumble/platforms/android.html) now connects a virtual speaker to the emulator. Google only [describes this](https://developer.android.com/training/wearables/apps/test-bluetooth-audio) for Wear OS, but it also works with the Android 17 phone image.
+
+- `scripts/virtual-speaker.py` is the speaker. It pairs without a dialog, reconnects like a real one, and reports when it receives sound. A debug receiver starts the pairing, because adb has no command for that.
+- The test fails on the app from before decision 13.
+- Bumble comes from a fixed commit of its source, because the latest release cannot set the speaker's address. The app recognizes a linked device by that address.
+- The phone stays necessary for what the test cannot hear: how a replay sounds, and whether the music dips. Real devices can also behave differently, such as earbuds with LE Audio.

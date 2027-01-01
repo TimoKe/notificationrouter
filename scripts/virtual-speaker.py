@@ -7,6 +7,7 @@ With the phone's address it connects by itself, like a real speaker that is swit
 import asyncio
 import signal
 import sys
+import time
 
 import bumble.logging
 from bumble.a2dp import A2DP_SBC_CODEC_TYPE, SbcMediaCodecInformation, make_audio_sink_service_sdp_records
@@ -60,7 +61,12 @@ async def main():
         def on_connection(connection):
             say(f"connected to {connection.peer_address}")
             connections.append(connection)
-            connection.on("disconnection", lambda reason: (say(f"disconnected, reason {reason}"), connections.remove(connection)))
+
+            def on_disconnection(reason):
+                say(f"disconnected, reason {reason}")
+                connections.remove(connection)
+
+            connection.on("disconnection", on_disconnection)
             connection.on("pairing", lambda *_: say("paired"))
             connection.on("pairing_failure", lambda reason: say(f"pairing failed, {reason}"))
 
@@ -71,13 +77,14 @@ async def main():
             sys.exit(f"The speaker has address {actual} instead of {address}")
         say(f"on, address {actual}")
 
-        packets = 0
+        last_audio = 0.0
 
         def on_packet(_):
-            nonlocal packets
-            packets += 1
-            if packets == 1 or packets % 500 == 0:
-                say(f"received {packets} audio packets")
+            nonlocal last_audio
+            now = time.monotonic()
+            if now - last_audio > 1:
+                say("receiving audio")
+            last_audio = now
 
         def on_server(server):
             say("audio channel open")
@@ -96,11 +103,14 @@ async def main():
             listener.set_server(connection, server)
             on_server(server)
 
-        await asyncio.wait([asyncio.ensure_future(stop.wait()), asyncio.ensure_future(hci.source.terminated)], return_when=asyncio.FIRST_COMPLETED)
+        await asyncio.wait(
+            [asyncio.ensure_future(stop.wait()), asyncio.ensure_future(hci.source.terminated)],
+            return_when=asyncio.FIRST_COMPLETED,
+        )
         for connection in list(connections):
             await connection.disconnect()
         say("off")
 
 
-bumble.logging.setup_basic_logging("DEBUG")
+bumble.logging.setup_basic_logging("INFO")
 asyncio.run(main())
