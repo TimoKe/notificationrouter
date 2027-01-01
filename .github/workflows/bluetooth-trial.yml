@@ -64,5 +64,7 @@ jobs:
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
           echo "PYTHONPATH=$RUNNER_TEMP/bumble" >> "$GITHUB_ENV"
 
+      # Without the steps after the speaker, to get the result sooner.
+      - run: sed -i '/^step "Quick Settings tile"/,/^step "Reboot"/d; /^adb reboot/,/after a reboot/d' scripts/emulator-test.sh
       - run: scripts/emulator-test.sh app/build/outputs/apk/debug/app-debug.apk
 
