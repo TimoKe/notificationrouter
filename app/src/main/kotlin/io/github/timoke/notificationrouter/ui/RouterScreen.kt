@@ -119,8 +119,6 @@ fun RouterScreen(app: RouterApp) {
     val actions = object : HomeActions {
         override fun setEnabled(enabled: Boolean) = app.routingControl.setEnabled(enabled)
 
-        override fun setPaused(paused: Boolean) = app.routingControl.setPaused(paused)
-
         override fun fix(warning: Warning) = when (warning) {
             Warning.NO_BLUETOOTH_PERMISSION -> askBluetooth()
             Warning.NO_NOTIFICATION_ACCESS -> openNotificationAccess(activity)

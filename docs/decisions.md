@@ -70,14 +70,14 @@ With several connected devices, only the setting of the one that gets the music 
 
 - `homeState` turns all facts into one state in plain Kotlin, and the screens only draw it. That makes every situation of the [prototype](https://claude.ai/artifact/5eKJE6MX56MuuLq6w9VVXG) testable without Bluetooth.
 - Notifications are optional. Setup goes on after a no, because the app itself also shows when muting is blocked or the volume could not be restored.
-- "Pause for now" lasts until the device is gone. It is not stored, so it cannot be forgotten and leave routing off for good. The main switch is stored.
 - Names of linked devices are stored, because Android does not tell them while Bluetooth is off.
 - Android 16 without its first update does not tell apps whether a device is connected. There a device only counts as connected while it gets the music.
 
 ## 11. Controls outside the app (31 December 2026)
 
-- The Quick Settings tile is the main switch, and resumes after a pause. When a permission is missing or Android blocks muting, tapping it opens the app, because a tile cannot explain that.
-- Routing's own notification has a "Pause" button. That notification disappears with the pause, so a second one offers "Resume" until the pause ends.
+- The Quick Settings tile is the main switch. When a permission is missing or Android blocks muting, tapping it opens the app, because a tile cannot explain that.
+- Routing's own notification has a "Turn off" button for the same switch. The tile or the app turns it on again.
+- While sounds go to the phone, that notification has default importance without a sound. Android does not promise an icon in the status bar for anything lower. All other notifications of the app are low.
 - App, tile and notifications all read `RoutingControl.state` and `RoutingService.status`, so they cannot disagree.
 
 ## 12. The slider alone decides how loud a replay is (1 January 2027)
@@ -98,3 +98,7 @@ Android keeps a separate notification volume for each output, such as the phone 
 - The app only has to remember that it was the one that muted. It keeps that until Android really unmuted, and tries again whenever the audio changes.
 - Notifications that were muted before routing started mean that the user wanted silence. A Bluetooth device with a level of 0 does not, as long as nothing is muted.
 - Android unmutes by itself when vibrate, silent or Do Not Disturb ends. `RoutingControl` then mutes again.
+
+## 14. On or off, no pause (1 January 2027)
+
+The app first had a "Pause for now" that ended when the device disconnected. Next to the main switch, users would not understand the difference, so there is only the switch. The price is that routing stays off until the user turns it on again. The tile shows that it is off.

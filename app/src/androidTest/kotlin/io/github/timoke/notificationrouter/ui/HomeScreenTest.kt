@@ -42,7 +42,6 @@ class HomeScreenTest {
 
     private val actions = object : HomeActions {
         override fun setEnabled(enabled: Boolean) = called("enabled $enabled")
-        override fun setPaused(paused: Boolean) = called("paused $paused")
         override fun fix(warning: Warning) = called("fix $warning")
         override fun link(address: String) = called("link $address")
         override fun unlink(address: String) = called("unlink $address")
@@ -58,7 +57,6 @@ class HomeScreenTest {
     private fun show(
         musicOn: String = speaker.address,
         enabled: Boolean = true,
-        paused: Boolean = false,
         status: RoutingStatus = RoutingStatus.ON,
         missing: Set<Permission> = emptySet(),
         bluetooth: BluetoothState = BluetoothState(on = true, listOf(speaker, earbuds)),
@@ -70,7 +68,7 @@ class HomeScreenTest {
             Box(Modifier.verticalScroll(rememberScrollState())) {
                 HomeScreen(
                     homeState(
-                        RoutingState(enabled, paused, setOf(musicOn)),
+                        RoutingState(enabled, setOf(musicOn)),
                         status,
                         missing,
                         bluetooth,
@@ -94,17 +92,8 @@ class HomeScreenTest {
         show()
         compose.onNodeWithText("Sounds play on your phone").assertExists()
         compose.onNodeWithText("Music stays on Middleton II.").assertExists()
-        tap("Pause for now")
         compose.onNodeWithContentDescription("Routing").assertIsOn().performClick()
-        assertCalled("paused true", "enabled false")
-    }
-
-    @Test
-    fun routingIsPaused() {
-        show(paused = true, status = RoutingStatus.OFF)
-        compose.onNodeWithText("Routing is paused").assertExists()
-        tap("Resume")
-        assertCalled("paused false")
+        assertCalled("enabled false")
     }
 
     @Test
@@ -112,7 +101,6 @@ class HomeScreenTest {
         show(enabled = false, status = RoutingStatus.OFF)
         compose.onNodeWithText("Routing is off").assertExists()
         compose.onNodeWithText("Phone").assertIsNotEnabled()
-        compose.onNodeWithText("Pause for now").assertDoesNotExist()
     }
 
     @Test

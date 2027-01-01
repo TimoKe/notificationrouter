@@ -12,20 +12,40 @@ import io.github.timoke.notificationrouter.MainActivity
 import io.github.timoke.notificationrouter.R
 
 private const val CHANNEL = "status"
-private const val PAUSED_NOTIFICATION_ID = 3
+private const val ACTIVE_CHANNEL = "active"
 
 /** A silent notification that opens the app. */
-fun statusNotification(context: Context, @StringRes title: Int): Notification.Builder {
-    context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-        NotificationChannel(CHANNEL, context.getString(R.string.status_channel), NotificationManager.IMPORTANCE_LOW)
-    )
+fun statusNotification(context: Context, @StringRes title: Int): Notification.Builder = builder(
+    context,
+    title,
+    NotificationChannel(CHANNEL, context.getString(R.string.status_channel), NotificationManager.IMPORTANCE_LOW)
+)
+
+/** Just as silent, but important enough for an icon in the status bar. */
+fun activeNotification(context: Context): Notification.Builder = builder(
+    context,
+    R.string.headline_active,
+    NotificationChannel(
+        ACTIVE_CHANNEL,
+        context.getString(R.string.active_channel),
+        NotificationManager.IMPORTANCE_DEFAULT
+    ).apply {
+        setSound(null, null)
+        enableVibration(false)
+    }
+)
+    // Otherwise Android can wait ten seconds before it shows the notification of a service.
+    .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+
+private fun builder(context: Context, @StringRes title: Int, channel: NotificationChannel): Notification.Builder {
+    context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     val openApp = PendingIntent.getActivity(
         context,
         0,
         Intent(context, MainActivity::class.java),
         PendingIntent.FLAG_IMMUTABLE
     )
-    return Notification.Builder(context, CHANNEL)
+    return Notification.Builder(context, channel.id)
         .setSmallIcon(R.drawable.ic_phone_speaker)
         .setContentTitle(context.getString(title))
         .setContentIntent(openApp)
@@ -34,16 +54,3 @@ fun statusNotification(context: Context, @StringRes title: Int): Notification.Bu
 fun Notification.Builder.addButton(context: Context, @StringRes text: Int, action: PendingIntent) = addAction(
     Notification.Action.Builder(null as Icon?, context.getString(text), action).build()
 )
-
-/** Routing's own notification is gone during a pause, so this one offers to resume. */
-fun showPaused(context: Context, paused: Boolean) {
-    val manager = context.getSystemService(NotificationManager::class.java)
-    if (!paused) return manager.cancel(PAUSED_NOTIFICATION_ID)
-    manager.notify(
-        PAUSED_NOTIFICATION_ID,
-        statusNotification(context, R.string.headline_paused)
-            .setContentText(context.getString(R.string.headline_paused_text))
-            .addButton(context, R.string.resume, PauseReceiver.resume(context))
-            .build()
-    )
-}

@@ -109,6 +109,13 @@ ring_before=$(volume "$ring")
 step "Normal use"
 routing_on
 if on_screen "Sounds play on your phone"; then echo "ok: the app shows that routing is on"; else fail "the app does not show that routing is on"; fi
+# Only importance 3 and higher is sure to get an icon in the status bar.
+for _ in $(seq 10); do
+  shade=$(adb shell dumpsys notification | grep -E "NotificationRecord\(.*pkg=$app .*id=1 " || true)
+  if grep -q "importance=3" <<< "$shade"; then break; fi
+  sleep 1
+done
+if grep -q "importance=3" <<< "$shade"; then echo "ok: routing has an icon in the status bar"; else fail "routing has no icon in the status bar: $shade"; fi
 if [ "$(volume "$ring")" = "$ring_before" ]; then
   echo "ok: the ringtone volume is unchanged ($ring_before)"
 else
