@@ -60,7 +60,10 @@ class AlertPlayer(private val context: Context, private val mayPlay: () -> Boole
             next.setDataSource(context, sound)
             // Then Android picks the device. Hearing the sound there is better than missing it.
             if (!next.setPreferredDevice(speaker)) Log.w(TAG, "Android refused the built-in speaker")
-            val loudness = loudnessFor(ReplayVolume(context).percent, alarmVolumeDb(audio))
+            val percent = ReplayVolume(context).percent
+            val alarmDb = alarmVolumeDb(audio)
+            val loudness = loudnessFor(percent, alarmDb)
+            Log.i(TAG, "Slider $percent%, alarm volume $alarmDb dB: $loudness")
             next.setVolume(loudness.playerVolume, loudness.playerVolume)
             boost(next.audioSessionId, loudness.boostMillibels)
             next.addOnRoutingChangedListener({ Log.i(TAG, "Playing on device type ${it.routedDevice?.type}") }, main)
@@ -82,11 +85,18 @@ class AlertPlayer(private val context: Context, private val mayPlay: () -> Boole
         }
     }
 
-    private fun alarmVolumeDb(audio: AudioManager) = audio.getStreamVolumeDb(
-        AudioManager.STREAM_ALARM,
-        audio.getStreamVolume(AudioManager.STREAM_ALARM),
-        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-    )
+    /** Alarms always play on the phone speaker as well, and then Android reports the volume of the speaker. */
+    private fun alarmVolumeDb(audio: AudioManager): Float = try {
+        audio.getStreamVolumeDb(
+            AudioManager.STREAM_ALARM,
+            audio.getStreamVolume(AudioManager.STREAM_ALARM),
+            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+        )
+    } catch (e: IllegalArgumentException) {
+        // Without it, no sound would play at all, not even the default one.
+        Log.w(TAG, "Cannot read the alarm volume", e)
+        0f
+    }
 
     private fun boost(session: Int, millibels: Int) {
         if (millibels <= 0) return
