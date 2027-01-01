@@ -8,6 +8,9 @@ interface NotificationVolume {
     val output: String
     val level: Int
 
+    /** The phone speaker, where the sounds are replayed. */
+    val isPhone: Boolean
+
     /** Android can ignore the change without an error, so callers read [level] back. */
     fun request(level: Int)
 }
@@ -16,6 +19,9 @@ interface NotificationVolume {
 interface SavedVolumes {
     operator fun get(output: String): Int?
     operator fun set(output: String, level: Int?)
+
+    /** What the user chose for the phone speaker, as far as the app has seen it. */
+    var phoneLevel: Int?
 }
 
 /** Mutes the original notification sounds, and puts the volume back afterwards. */
@@ -23,21 +29,33 @@ class NotificationMuter(private val volume: NotificationVolume, private val save
     /**
      * Whether routing hides sounds that the user would otherwise hear.
      * Not the case when notifications were already at 0 before, or when the user raised the volume during routing.
+     * Sounds are replayed on the phone, so a Bluetooth device that was at 0 only counts when the phone was as well.
      */
     val hidesSounds: Boolean
-        get() = volume.level == 0 && (saved[volume.output] ?: 0) > 0
+        get() = volume.level == 0 &&
+            ((saved[volume.output] ?: 0) > 0 || (!volume.isPhone && saved.phoneLevel != 0))
 
     /** Whether routing muted the current output, or found it at 0, and has not put it back yet. */
     val needsRestore: Boolean
         get() = saved[volume.output] != null
 
+    /** Call when the audio changes, because the volume of the phone cannot be read while it plays elsewhere. */
+    fun notePhoneLevel() {
+        if (volume.isPhone && !needsRestore) saved.phoneLevel = volume.level
+    }
+
     /** Returns whether the original sounds are muted now. */
     fun mute(): Boolean {
         val output = volume.output
+        notePhoneLevel()
         val current = volume.level
         // At 0 with a saved level, an earlier run never got to restore it. That saved level is still the real one.
         if (current != 0 || saved[output] == null) saved[output] = current
         volume.request(0)
+        // Notifications moved in between, so this may have muted an output of which nobody read the level. The level of
+        // the other one is the best guess, and much better than staying at 0.
+        val now = volume.output
+        if (now != output && volume.level == 0 && saved[now] == null) saved[now] = current
         // When it is not muted, the saved level stays. Restoring then leaves the volume alone, but if Android was only
         // late, this is the last chance to know the original.
         return volume.level == 0

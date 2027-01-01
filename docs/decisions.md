@@ -61,7 +61,7 @@ With several connected devices, only the setting of the one that gets the music 
 
 - `AudioManager.getAudioDevicesForAttributes()` tells where music plays, or would play. `RoutingControl` asks it again when a device appears or disappears, when playback changes, when a call starts or ends, and when a setting changes.
 - `RoutingControl` starts with the app's process, so it does not matter what woke the app: a linked device, Android binding the notification listener after a reboot, or an update.
-- Routing starts at once but stops a second late. Switching between two devices looks like a disconnect first, and the notification volume should not jump up and down.
+- Routing stops a second later than it starts. Switching between two devices looks like a disconnect first, and the notification volume should not jump up and down.
 - During a call nothing changes, because Android then sends media wherever the call goes.
 - Devices are compared by Bluetooth address. Earbuds with LE Audio have one address per bud, so they may need more than this.
 - The emulator has no Bluetooth audio. A receiver that only exists in debug builds pretends that a linked device gets the music, so the emulator test covers everything except the detection itself.
@@ -96,4 +96,6 @@ Android keeps a separate notification volume for each output, and lets an app re
 
 - `NotificationMuter` saves the volume for each output. Restoring handles the current output, and the others wait until notifications play there again. `RoutingControl` checks that whenever the audio changes.
 - During routing, an output that notifications move to is muted as well. Android moves them a few seconds after the music stops without telling apps, so `RoutingControl` looks again after 6 seconds.
+- While the audio switches, Android can mute one output and then report the level of another. A Pixel 11 Pro did this when the speaker connected, and the app then lost the original. So `RoutingControl` waits a second after a change, and `mute` keeps what it knows when notifications moved in between.
+- Whether the user wanted silence depends on the phone speaker, because sounds are replayed there. A Bluetooth device that was at 0 does not stop the replay.
 - When Android seems to ignore muting, the saved volume stays. Throwing it away would lose the original if Android was only late.

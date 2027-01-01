@@ -40,6 +40,7 @@ class RoutingControl(private val context: Context, private val linkedDevices: Li
         if (decideRouting(now) == RoutingDecision.DO_NOT_ROUTE) RoutingService.stop(context)
         showPaused(context, state.value.paused)
     }
+    private val updateSoon = Runnable { update() }
     private val updateAgain = Runnable { update() }
     private val mutableState = MutableStateFlow(RoutingState(enabled = prefs.getBoolean(ENABLED, true)))
     val state: StateFlow<RoutingState> = mutableState.asStateFlow()
@@ -73,8 +74,12 @@ class RoutingControl(private val context: Context, private val linkedDevices: Li
         audio.addOnModeChangedListener(context.mainExecutor) { update() }
     }
 
+    /**
+     * While the audio moves, Android can mute one output and then report the volume of another. So this waits until the
+     * move is over, and does not start over for every change, because there may be many.
+     */
     private fun audioChanged() {
-        update()
+        if (!handler.hasCallbacks(updateSoon)) handler.postDelayed(updateSoon, SETTLE_MS)
         // Android only moves notifications to another output a few seconds after the music stops, and tells nobody.
         handler.removeCallbacks(updateAgain)
         handler.postDelayed(updateAgain, NOTIFICATIONS_MOVE_MS)
@@ -105,6 +110,7 @@ class RoutingControl(private val context: Context, private val linkedDevices: Li
         val now = facts()
         mutableState.update { it.copy(musicDevices = now.musicDevices) }
         val status = RoutingService.status.value
+        if (status == RoutingStatus.OFF) notificationMuter(context).notePhoneLevel()
         when (decideRouting(now)) {
             // Also tries again when Android refused to mute.
             RoutingDecision.ROUTE ->
@@ -142,6 +148,7 @@ class RoutingControl(private val context: Context, private val linkedDevices: Li
     private companion object {
         const val ENABLED = "routingEnabled"
         const val STOP_DELAY_MS = 1000L
+        const val SETTLE_MS = 1000L
         const val NOTIFICATIONS_MOVE_MS = 6000L
         val MUSIC: AudioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
     }

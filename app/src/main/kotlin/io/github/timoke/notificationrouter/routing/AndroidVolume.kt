@@ -24,6 +24,9 @@ private class SystemNotificationVolume(context: Context) : NotificationVolume {
             }
         }
 
+    override val isPhone: Boolean
+        get() = output == PHONE_SPEAKER
+
     override val level: Int
         get() = audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION)
 
@@ -55,11 +58,22 @@ private class StoredSavedVolumes(context: Context) : SavedVolumes {
         prefs.edit(commit = true) { if (level == null) remove(key(output)) else putInt(key(output), level) }
     }
 
+    override var phoneLevel: Int?
+        get() = prefs.getInt(PHONE_LEVEL, NONE).takeIf { it != NONE }
+        set(value) {
+            if (value !=
+                phoneLevel
+            ) {
+                prefs.edit { if (value == null) remove(PHONE_LEVEL) else putInt(PHONE_LEVEL, value) }
+            }
+        }
+
     // The phone speaker has the name from before there was one per output, so an update finds its saved level.
     private fun key(output: String) = if (output == PHONE_SPEAKER) KEY else "$KEY.$output"
 
     private companion object {
         const val KEY = "savedNotificationVolume"
+        const val PHONE_LEVEL = "phoneLevel"
         const val NONE = -1
     }
 }

@@ -164,6 +164,38 @@ class NotificationMuterTest {
     }
 
     @Test
+    fun `loses no volume when notifications move while muting`() {
+        volume.movesTo = BLUETOOTH
+        muter.mute()
+        assertEquals(0, volume.level)
+
+        muter.restore()
+        assertTrue(volume.level > 0)
+        volume.output = SPEAKER
+        muter.restore()
+        assertEquals(5, volume.level)
+    }
+
+    @Test
+    fun `replays when only Bluetooth was at 0`() {
+        muter.notePhoneLevel()
+        volume.output = BLUETOOTH
+        volume.level = 0
+        muter.mute()
+        assertTrue(muter.hidesSounds)
+    }
+
+    @Test
+    fun `replays nothing when the phone and Bluetooth were both at 0`() {
+        volume.level = 0
+        muter.notePhoneLevel()
+        volume.output = BLUETOOTH
+        volume.level = 0
+        muter.mute()
+        assertFalse(muter.hidesSounds)
+    }
+
+    @Test
     fun `does not mute again after the user raised the volume`() {
         muter.mute()
         volume.level = 3
@@ -186,8 +218,12 @@ class NotificationMuterTest {
     private class FakeVolume(vararg levels: Pair<String, Int>) : NotificationVolume {
         private val levels = mutableMapOf(*levels)
         override var output = SPEAKER
+        override val isPhone get() = output == SPEAKER
         var ignoresRequests = false
         var reportsLate = false
+
+        /** Notifications move there just before the next request. */
+        var movesTo: String? = null
         var onRequest: () -> Unit = {}
         private var reported = 5
 
@@ -200,12 +236,15 @@ class NotificationMuterTest {
         override fun request(level: Int) {
             onRequest()
             reported = levels.getValue(output)
+            movesTo?.let { output = it }
+            movesTo = null
             if (!ignoresRequests) levels[output] = level
         }
     }
 
     private class FakeSaved : SavedVolumes {
         private val levels = mutableMapOf<String, Int?>()
+        override var phoneLevel: Int? = null
 
         override fun get(output: String) = levels[output]
 
