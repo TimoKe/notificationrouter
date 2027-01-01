@@ -46,7 +46,7 @@ private fun builder(context: Context, @StringRes title: Int, channel: Notificati
         PendingIntent.FLAG_IMMUTABLE
     )
     return Notification.Builder(context, channel.id)
-        .setSmallIcon(R.drawable.ic_phone_speaker)
+        .setSmallIcon(R.drawable.ic_routing)
         .setContentTitle(context.getString(title))
         .setContentIntent(openApp)
 }
