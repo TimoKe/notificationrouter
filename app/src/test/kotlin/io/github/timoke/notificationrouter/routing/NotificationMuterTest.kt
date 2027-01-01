@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotificationMuterTest {
-    private val volume = FakeVolume(level = 5)
+    private val volume = FakeVolume(SPEAKER to 5, BLUETOOTH to 3)
     private val saved = FakeSaved()
     private val muter = NotificationMuter(volume, saved)
 
@@ -18,12 +18,12 @@ class NotificationMuterTest {
 
         assertTrue(muter.restore())
         assertEquals(5, volume.level)
-        assertNull(saved.level)
+        assertNull(saved[SPEAKER])
     }
 
     @Test
     fun `saves the volume before muting, so a crash in between loses nothing`() {
-        volume.onRequest = { assertEquals(5, saved.level) }
+        volume.onRequest = { assertEquals(5, saved[SPEAKER]) }
 
         muter.mute()
     }
@@ -58,7 +58,7 @@ class NotificationMuterTest {
 
         assertTrue(muter.restore())
         assertEquals(3, volume.level)
-        assertNull(saved.level)
+        assertNull(saved[SPEAKER])
     }
 
     @Test
@@ -78,7 +78,7 @@ class NotificationMuterTest {
         assertTrue(muter.mute())
         assertTrue(muter.restore())
         assertEquals(0, volume.level)
-        assertNull(saved.level)
+        assertNull(saved[SPEAKER])
     }
 
     @Test
@@ -104,8 +104,72 @@ class NotificationMuterTest {
         volume.ignoresRequests = true
 
         assertFalse(muter.mute())
+        assertFalse(muter.hidesSounds)
         assertEquals(5, volume.level)
-        assertNull(saved.level)
+
+        volume.ignoresRequests = false
+        assertTrue(muter.restore())
+        assertEquals(5, volume.level)
+    }
+
+    @Test
+    fun `keeps the original when Android reports the mute too late`() {
+        volume.reportsLate = true
+        assertFalse(muter.mute())
+        volume.reportsLate = false
+
+        assertTrue(muter.mute())
+        muter.restore()
+        assertEquals(5, volume.level)
+    }
+
+    @Test
+    fun `stopping while notifications play on Bluetooth still restores the phone later`() {
+        muter.mute()
+        volume.output = BLUETOOTH
+        muter.muteNewOutput()
+        muter.restore()
+        assertEquals(3, volume.level)
+
+        volume.output = SPEAKER
+        assertTrue(muter.needsRestore)
+        assertTrue(muter.restore())
+        assertEquals(5, volume.level)
+        assertFalse(muter.needsRestore)
+    }
+
+    @Test
+    fun `stopping on the phone restores Bluetooth when it comes back`() {
+        volume.output = BLUETOOTH
+        muter.mute()
+        volume.output = SPEAKER
+        muter.restore()
+        assertEquals(5, volume.level)
+
+        volume.output = BLUETOOTH
+        assertTrue(muter.needsRestore)
+        muter.restore()
+        assertEquals(3, volume.level)
+    }
+
+    @Test
+    fun `mutes an output that notifications move to, and replays there too`() {
+        muter.mute()
+        volume.output = BLUETOOTH
+        assertFalse(muter.hidesSounds)
+
+        muter.muteNewOutput()
+        assertEquals(0, volume.level)
+        assertTrue(muter.hidesSounds)
+    }
+
+    @Test
+    fun `does not mute again after the user raised the volume`() {
+        muter.mute()
+        volume.level = 3
+
+        muter.muteNewOutput()
+        assertEquals(3, volume.level)
     }
 
     @Test
@@ -119,17 +183,39 @@ class NotificationMuterTest {
         assertEquals(5, volume.level)
     }
 
-    private class FakeVolume(override var level: Int) : NotificationVolume {
+    private class FakeVolume(vararg levels: Pair<String, Int>) : NotificationVolume {
+        private val levels = mutableMapOf(*levels)
+        override var output = SPEAKER
         var ignoresRequests = false
+        var reportsLate = false
         var onRequest: () -> Unit = {}
+        private var reported = 5
+
+        override var level: Int
+            get() = if (reportsLate) reported else levels.getValue(output)
+            set(value) {
+                levels[output] = value
+            }
 
         override fun request(level: Int) {
             onRequest()
-            if (!ignoresRequests) this.level = level
+            reported = levels.getValue(output)
+            if (!ignoresRequests) levels[output] = level
         }
     }
 
-    private class FakeSaved : SavedVolume {
-        override var level: Int? = null
+    private class FakeSaved : SavedVolumes {
+        private val levels = mutableMapOf<String, Int?>()
+
+        override fun get(output: String) = levels[output]
+
+        override fun set(output: String, level: Int?) {
+            levels[output] = level
+        }
+    }
+
+    private companion object {
+        const val SPEAKER = "speaker"
+        const val BLUETOOTH = "bluetooth"
     }
 }

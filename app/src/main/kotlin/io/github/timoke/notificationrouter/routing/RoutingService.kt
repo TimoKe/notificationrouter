@@ -102,6 +102,11 @@ class RoutingService : Service() {
             context.stopService(Intent(context, RoutingService::class.java))
         }
 
+        /** Android moves notifications to another output when music starts or stops, and that one has its own volume. */
+        fun muteNewOutput(context: Context) {
+            if (status.value == RoutingStatus.ON) notificationMuter(context).muteNewOutput()
+        }
+
         /**
          * Puts the volume back when routing ended before it could, for example by a forced stop.
          * Only works while the app is visible, because no service is involved.
@@ -111,7 +116,7 @@ class RoutingService : Service() {
 
         /** Does the same from the background, where Android only accepts the change from a foreground service. */
         fun restoreFromBackground(context: Context) {
-            if (status.value != RoutingStatus.OFF || !hasSavedVolume(context)) return
+            if (status.value != RoutingStatus.OFF || !notificationMuter(context).needsRestore) return
             val restore = Intent(context, RoutingService::class.java).setAction(ACTION_RESTORE)
             if (!launch(context, restore)) askToOpenApp(context)
         }

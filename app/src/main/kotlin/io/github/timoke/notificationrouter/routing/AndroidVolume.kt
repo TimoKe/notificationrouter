@@ -1,43 +1,67 @@
 package io.github.timoke.notificationrouter.routing
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.util.Log
 import androidx.core.content.edit
 
 fun notificationMuter(context: Context) =
-    NotificationMuter(SystemNotificationVolume(context), StoredSavedVolume(context))
-
-fun hasSavedVolume(context: Context): Boolean = StoredSavedVolume(context).level != null
+    NotificationMuter(SystemNotificationVolume(context), StoredSavedVolumes(context))
 
 private class SystemNotificationVolume(context: Context) : NotificationVolume {
     private val audio = context.getSystemService(AudioManager::class.java)
+
+    override val output: String
+        get() {
+            val types = audio.getAudioDevicesForAttributes(NOTIFICATION).map { it.type }
+            // When notifications play on the phone speaker and another device at once, the speaker's volume counts.
+            return if (types.isEmpty() || AudioDeviceInfo.TYPE_BUILTIN_SPEAKER in types) {
+                PHONE_SPEAKER
+            } else {
+                "type${types.first()}"
+            }
+        }
 
     override val level: Int
         get() = audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION)
 
     override fun request(level: Int) {
+        val before = this.level
         try {
             audio.setStreamVolume(AudioManager.STREAM_NOTIFICATION, level, 0)
         } catch (e: SecurityException) {
             // Do Not Disturb can forbid the change. The caller sees that the level stayed the same.
-            Log.w("NotificationVolume", "Android refused the volume change", e)
+            Log.w(TAG, "Android refused the volume change", e)
         }
+        Log.i(TAG, "Output $output: asked $level, was $before, is ${this.level}")
+    }
+
+    private companion object {
+        const val TAG = "NotificationVolume"
+        val NOTIFICATION: AudioAttributes =
+            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build()
     }
 }
 
-private class StoredSavedVolume(context: Context) : SavedVolume {
+private class StoredSavedVolumes(context: Context) : SavedVolumes {
     private val prefs = context.getSharedPreferences("routing", Context.MODE_PRIVATE)
 
-    override var level: Int?
-        get() = prefs.getInt(KEY, NONE).takeIf { it != NONE }
-        set(value) {
-            // Written at once, because the app may be killed right after muting.
-            prefs.edit(commit = true) { if (value == null) remove(KEY) else putInt(KEY, value) }
-        }
+    override fun get(output: String): Int? = prefs.getInt(key(output), NONE).takeIf { it != NONE }
+
+    override fun set(output: String, level: Int?) {
+        // Written at once, because the app may be killed right after muting.
+        prefs.edit(commit = true) { if (level == null) remove(key(output)) else putInt(key(output), level) }
+    }
+
+    // The phone speaker has the name from before there was one per output, so an update finds its saved level.
+    private fun key(output: String) = if (output == PHONE_SPEAKER) KEY else "$KEY.$output"
 
     private companion object {
         const val KEY = "savedNotificationVolume"
         const val NONE = -1
     }
 }
+
+private const val PHONE_SPEAKER = "speaker"

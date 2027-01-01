@@ -39,7 +39,7 @@ The app should end up in the Play Store, so we avoid what would block it:
 
 ## 6. The user's own volume change wins (31 December 2026)
 
-If the notification volume is no longer 0 when routing stops, the user changed it during routing. We then leave it alone and forget the saved value. A user who turns it down to 0 cannot be told apart from our own muting, so in that case the old volume comes back.
+If the notification volume is no longer 0 when routing stops, the user changed it during routing (for each output, see decision 13). We then leave it alone and forget the saved value. A user who turns it down to 0 cannot be told apart from our own muting, so in that case the old volume comes back.
 
 A crash restarts the service, which continues routing with the saved value. A reboot or app update does not, so `RestoreReceiver` restores the volume afterwards. After a forced stop the volume is restored at the latest when the user opens the app. On the emulator it came back by itself once the app had notification access, presumably because Android wakes the listener.
 
@@ -89,3 +89,11 @@ Android multiplies every sound with one of the phone's own volumes. Replays used
 - Other routes fall short. The assistant volume of Android 17 is for assistant apps, and the ringtone volume can be 0.
 - Replays still skip Do Not Disturb and silent mode themselves, because alarms ignore both.
 - `LoudnessTest` measures on the emulator that the result stays the same at different alarm volumes.
+
+## 13. A saved volume for each output (1 January 2027)
+
+Android keeps a separate notification volume for each output, and lets an app read and change only the one where notifications play right now. That is the connected device while music plays on it, and the phone speaker otherwise. The app used to save a single value. It could then mute the phone speaker and restore the Bluetooth device, which left the phone without notification sounds.
+
+- `NotificationMuter` saves the volume for each output. Restoring handles the current output, and the others wait until notifications play there again. `RoutingControl` checks that whenever the audio changes.
+- During routing, an output that notifications move to is muted as well. Android moves them a few seconds after the music stops without telling apps, so `RoutingControl` looks again after 6 seconds.
+- When Android seems to ignore muting, the saved volume stays. Throwing it away would lose the original if Android was only late.

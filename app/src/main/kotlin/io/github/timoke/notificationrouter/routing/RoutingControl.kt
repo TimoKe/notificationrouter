@@ -40,6 +40,7 @@ class RoutingControl(private val context: Context, private val linkedDevices: Li
         if (decideRouting(now) == RoutingDecision.DO_NOT_ROUTE) RoutingService.stop(context)
         showPaused(context, state.value.paused)
     }
+    private val updateAgain = Runnable { update() }
     private val mutableState = MutableStateFlow(RoutingState(enabled = prefs.getBoolean(ENABLED, true)))
     val state: StateFlow<RoutingState> = mutableState.asStateFlow()
 
@@ -56,20 +57,27 @@ class RoutingControl(private val context: Context, private val linkedDevices: Li
         // Android also calls this right away with the current devices, so this is the first update as well.
         audio.registerAudioDeviceCallback(
             object : AudioDeviceCallback() {
-                override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = update()
+                override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = audioChanged()
 
-                override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = update()
+                override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = audioChanged()
             },
             handler
         )
         // Catches music that moves while both devices stay connected.
         audio.registerAudioPlaybackCallback(
             object : AudioManager.AudioPlaybackCallback() {
-                override fun onPlaybackConfigChanged(configs: List<AudioPlaybackConfiguration>) = update()
+                override fun onPlaybackConfigChanged(configs: List<AudioPlaybackConfiguration>) = audioChanged()
             },
             handler
         )
         audio.addOnModeChangedListener(context.mainExecutor) { update() }
+    }
+
+    private fun audioChanged() {
+        update()
+        // Android only moves notifications to another output a few seconds after the music stops, and tells nobody.
+        handler.removeCallbacks(updateAgain)
+        handler.postDelayed(updateAgain, NOTIFICATIONS_MOVE_MS)
     }
 
     fun setEnabled(enabled: Boolean) {
@@ -99,12 +107,22 @@ class RoutingControl(private val context: Context, private val linkedDevices: Li
         val status = RoutingService.status.value
         when (decideRouting(now)) {
             // Also tries again when Android refused to mute.
-            RoutingDecision.ROUTE -> if (status != RoutingStatus.ON) RoutingService.start(context)
+            RoutingDecision.ROUTE ->
+                if (status == RoutingStatus.ON) {
+                    RoutingService.muteNewOutput(context)
+                } else {
+                    RoutingService.start(context)
+                }
 
             // Moving the music to another device looks like a disconnect first, so wait for the new one.
             RoutingDecision.DO_NOT_ROUTE ->
-                if ((status != RoutingStatus.OFF || pauseEnds(now)) && !handler.hasCallbacks(stopUnlessRouting)) {
-                    handler.postDelayed(stopUnlessRouting, STOP_DELAY_MS)
+                if (status != RoutingStatus.OFF || pauseEnds(now)) {
+                    if (!handler.hasCallbacks(stopUnlessRouting)) {
+                        handler.postDelayed(stopUnlessRouting, STOP_DELAY_MS)
+                    }
+                } else {
+                    // An output that notifications had left when routing stopped gets its volume back here.
+                    RoutingService.restoreFromBackground(context)
                 }
 
             RoutingDecision.KEEP_AS_IS -> Unit
@@ -124,6 +142,7 @@ class RoutingControl(private val context: Context, private val linkedDevices: Li
     private companion object {
         const val ENABLED = "routingEnabled"
         const val STOP_DELAY_MS = 1000L
+        const val NOTIFICATIONS_MOVE_MS = 6000L
         val MUSIC: AudioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
     }
 }
