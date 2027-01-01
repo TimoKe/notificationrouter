@@ -35,8 +35,6 @@ class AlertListener : NotificationListenerService() {
         // Never log what a notification says, or which app it comes from.
         Log.i(TAG, "Decision: $decision")
         if (decision == AlertDecision.Play) player.play(ranking.channel.sound)
-        // Too late for this one, but the next one is replayed if routing missed that notifications moved.
-        if (decision == AlertDecision.Skip(SkipReason.NOT_MUTED)) RoutingService.muteNewOutput(this)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {

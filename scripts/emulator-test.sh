@@ -161,6 +161,21 @@ post dnd
 expect_log "DO_NOT_DISTURB" "Do Not Disturb is respected"
 expect_no_sound "nothing plays during Do Not Disturb"
 adb shell cmd notification set_dnd off
+sleep 3
+expect_volume 0 5 "notifications are still muted after Do Not Disturb"
+routing_off
+expect_volume 4 10 "the volume comes back after Do Not Disturb"
+
+step "Vibrate during routing"
+routing_on
+home
+adb shell cmd audio set-ringer-mode VIBRATE
+sleep 2
+adb shell cmd audio set-ringer-mode NORMAL
+sleep 3
+expect_volume 0 5 "notifications are still muted after vibrate"
+post vibrate
+expect_log "Playing on device type 2$" "a notification is replayed after vibrate"
 
 step "No replay when notifications were already silent"
 set_volume 0

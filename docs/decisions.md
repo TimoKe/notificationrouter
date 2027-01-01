@@ -39,9 +39,9 @@ The app should end up in the Play Store, so we avoid what would block it:
 
 ## 6. The user's own volume change wins (31 December 2026)
 
-If the notification volume is no longer 0 when routing stops, the user changed it during routing (for each output, see decision 13). We then leave it alone and forget the saved value. A user who turns it down to 0 cannot be told apart from our own muting, so in that case the old volume comes back.
+If notifications are no longer muted when routing stops, the user raised the volume during routing. We then leave it alone.
 
-A crash restarts the service, which continues routing with the saved value. A reboot or app update does not, so `RestoreReceiver` restores the volume afterwards. After a forced stop the volume is restored at the latest when the user opens the app. On the emulator it came back by itself once the app had notification access, presumably because Android wakes the listener.
+A crash restarts the service, which continues routing. A reboot or app update does not, so `RestoreReceiver` restores the volume afterwards. After a forced stop the volume is restored at the latest when the user opens the app. On the emulator it came back by itself once the app had notification access, presumably because Android wakes the listener.
 
 ## 7. One fixed icon color (31 December 2026)
 
@@ -90,13 +90,11 @@ Android multiplies every sound with one of the phone's own volumes. Replays used
 - Replays still skip Do Not Disturb and silent mode themselves, because alarms ignore both.
 - `LoudnessTest` measures on the emulator that the result stays the same at different alarm volumes.
 
-## 13. A saved volume for each output (1 January 2027)
+## 13. Mute, but never change the level (1 January 2027)
 
-Android keeps a separate notification volume for each output, and lets an app read and change only the one where notifications play right now. That is the connected device while music plays on it, and the phone speaker otherwise. The app used to save a single value. It could then mute the phone speaker and restore the Bluetooth device, which left the phone without notification sounds.
+Android keeps a separate notification volume for each output, such as the phone speaker and a Bluetooth device. But setting one of them to 0 also mutes notifications as a whole, and that stays when they move to another output. The app used to set the volume to 0 and put the old level back. On a Pixel 11 Pro it muted while the Middleton was connected. After the disconnect, the phone speaker still had its level but was muted as well, and nothing unmuted it.
 
-- `NotificationMuter` saves the volume for each output. Restoring handles the current output, and the others wait until notifications play there again. `RoutingControl` checks that whenever the audio changes.
-- During routing, an output that notifications move to is muted as well. Android moves them a few seconds after the music stops without telling apps, so `RoutingControl` looks again after 6 seconds.
-- While the audio switches, Android can mute one output and then report the level of another. A Pixel 11 Pro did this when the speaker connected, and the app then lost the original. So `RoutingControl` waits a second after a change, and `mute` keeps what it knows when notifications moved in between.
-- The app only writes a 0 right after it read another level, and never restores to 0. On the Pixel it once read the 0 of Bluetooth and then wrote it to the phone speaker 2 ms later.
-- Whether the user wanted silence depends on the phone speaker, because sounds are replayed there. A Bluetooth device that was at 0 does not stop the replay.
-- When Android seems to ignore muting, the saved volume stays. Throwing it away would lose the original if Android was only late.
+- Routing now uses `ADJUST_MUTE` and `ADJUST_UNMUTE`. Android skips the original sound all the same, every level stays what the user chose, and it does not matter which output plays notifications.
+- The app only has to remember that it was the one that muted. It keeps that until Android really unmuted, and tries again whenever the audio changes.
+- Notifications that were muted before routing started mean that the user wanted silence. A Bluetooth device with a level of 0 does not, as long as nothing is muted.
+- Android unmutes by itself when vibrate, silent or Do Not Disturb ends. `RoutingControl` then mutes again.

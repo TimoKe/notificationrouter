@@ -36,7 +36,7 @@ class RoutingService : Service() {
             // Android demands this for every start, also when the service is already running.
             enterForeground(R.string.status_adjusting)
         } catch (e: ForegroundServiceStartNotAllowedException) {
-            // Can happen when Android restarts the service after a crash. The saved volume stays for a later restore.
+            // Can happen when Android restarts the service after a crash. Notifications stay muted until a later restore.
             Log.e(TAG, "Android does not allow the restart from the background", e)
             stopSelf()
             return START_NOT_STICKY
@@ -102,9 +102,13 @@ class RoutingService : Service() {
             context.stopService(Intent(context, RoutingService::class.java))
         }
 
-        /** Android moves notifications to another output when music starts or stops, and that one has its own volume. */
-        fun muteNewOutput(context: Context) {
-            if (status.value == RoutingStatus.ON) notificationMuter(context).muteNewOutput()
+        fun muteUnlessDoneBefore(context: Context) {
+            if (status.value == RoutingStatus.ON) notificationMuter(context).muteUnlessDoneBefore()
+        }
+
+        /** Call when something else than the user may have unmuted notifications. */
+        fun muteAgain(context: Context) {
+            if (status.value == RoutingStatus.ON) notificationMuter(context).mute()
         }
 
         /**
