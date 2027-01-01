@@ -13,7 +13,7 @@ A throwaway app proved this on a Pixel 11 Pro with a Marshall Middleton II ([PR 
 - The ringtone volume did not change, and no Do Not Disturb access was needed.
 - Routing started by itself when the speaker connected, with the app closed.
 
-Consequence: the replay cannot use the notification volume, because that is 0. The test used `USAGE_MEDIA`, which follows the media volume of the phone speaker.
+Consequence: the replay cannot use the notification volume, because that is 0. The test used `USAGE_MEDIA`, which follows the media volume of the phone speaker. Decision 12 replaced it.
 
 ## 2. Target API 36 (31 December 2026)
 
@@ -52,7 +52,7 @@ The app itself follows the phone's theme colors, but the launcher and the Play S
 - A sound is only replayed when routing is what mutes it. If the notification volume was already 0, or the phone is on vibrate or silent, the user wanted silence. If the user raises the volume during routing, Android plays the original again and a replay would double it.
 - Without notification access nothing can be replayed, so routing does not start, and stops when the access is removed.
 - Sounds never cut each other off. At most two wait, the same sound waits only once, and each stops after 10 seconds. The same sound within a second counts as one alert, because some apps post a message together with its group summary.
-- The replay volume comes on top of the phone's own media volume. If that is 0 on the phone speaker, the replay is silent too.
+- How loud a replay is: see decision 12.
 - Without `QUERY_ALL_PACKAGES` (decision 5), Android can refuse to open a sound that is packaged inside another app. The phone's default notification sound plays instead.
 
 ## 9. The device that plays the music decides (31 December 2026)
@@ -79,3 +79,13 @@ With several connected devices, only the setting of the one that gets the music 
 - The Quick Settings tile is the main switch, and resumes after a pause. When a permission is missing or Android blocks muting, tapping it opens the app, because a tile cannot explain that.
 - Routing's own notification has a "Pause" button. That notification disappears with the pause, so a second one offers "Resume" until the pause ends.
 - App, tile and notifications all read `RoutingControl.state` and `RoutingService.status`, so they cannot disagree.
+
+## 12. The slider alone decides how loud a replay is (1 January 2027)
+
+Android multiplies every sound with one of the phone's own volumes. Replays used the media volume of the phone speaker. While music plays on Bluetooth, the user can neither see nor change that one, and neither can the app, so the slider meant something different every time.
+
+- Replays now use `USAGE_ALARM`. An app can read the alarm volume of the phone speaker at any time, and it normally cannot be 0. We never change it, because a changed alarm volume could make someone oversleep.
+- `loudnessFor` takes the alarm volume off again. A player can only lower the volume, so a `LoudnessEnhancer` adds the rest when the alarm volume is below what the slider asks for.
+- Other routes fall short. The assistant volume of Android 17 is for assistant apps, and the ringtone volume can be 0.
+- Replays still skip Do Not Disturb and silent mode themselves, because alarms ignore both.
+- `LoudnessTest` measures on the emulator that the result stays the same at different alarm volumes.

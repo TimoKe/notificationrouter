@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -12,6 +13,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import java.io.IOException
 
 /**
@@ -23,6 +25,11 @@ class AlertPlayer(private val context: Context, private val mayPlay: () -> Boole
     private val main = Handler(Looper.getMainLooper())
     private val queue = SoundQueue<Uri>()
     private var player: MediaPlayer? = null
+    private var booster: LoudnessEnhancer? = null
+
+    /** For the test that measures how loud a sound is. */
+    @get:VisibleForTesting
+    val audioSession: Int? get() = player?.audioSessionId
 
     fun play(sound: Uri) {
         queue.add(sound, SystemClock.elapsedRealtime())?.let { start(it) }
@@ -53,8 +60,9 @@ class AlertPlayer(private val context: Context, private val mayPlay: () -> Boole
             next.setDataSource(context, sound)
             // Then Android picks the device. Hearing the sound there is better than missing it.
             if (!next.setPreferredDevice(speaker)) Log.w(TAG, "Android refused the built-in speaker")
-            val gain = gainFor(ReplayVolume(context).percent)
-            next.setVolume(gain, gain)
+            val loudness = loudnessFor(ReplayVolume(context).percent, alarmVolumeDb(audio))
+            next.setVolume(loudness.playerVolume, loudness.playerVolume)
+            boost(next.audioSessionId, loudness.boostMillibels)
             next.addOnRoutingChangedListener({ Log.i(TAG, "Playing on device type ${it.routedDevice?.type}") }, main)
             next.setOnPreparedListener { it.start() }
             next.setOnCompletionListener { finish() }
@@ -71,6 +79,25 @@ class AlertPlayer(private val context: Context, private val mayPlay: () -> Boole
         } catch (e: RuntimeException) {
             // The sound belongs to another app, so its address can be anything. A crash here would leave the phone muted.
             cannotOpen(sound, e)
+        }
+    }
+
+    private fun alarmVolumeDb(audio: AudioManager) = audio.getStreamVolumeDb(
+        AudioManager.STREAM_ALARM,
+        audio.getStreamVolume(AudioManager.STREAM_ALARM),
+        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+    )
+
+    private fun boost(session: Int, millibels: Int) {
+        if (millibels <= 0) return
+        try {
+            booster = LoudnessEnhancer(session).apply {
+                setTargetGain(millibels)
+                enabled = true
+            }
+        } catch (e: RuntimeException) {
+            // Too soft is better than no sound.
+            Log.w(TAG, "Cannot boost the sound: ${e.javaClass.simpleName}")
         }
     }
 
@@ -93,6 +120,8 @@ class AlertPlayer(private val context: Context, private val mayPlay: () -> Boole
     }
 
     private fun stopCurrent() {
+        booster?.release()
+        booster = null
         player?.release()
         player = null
     }
@@ -101,9 +130,10 @@ class AlertPlayer(private val context: Context, private val mayPlay: () -> Boole
         const val TAG = "AlertPlayer"
         const val MAX_DURATION = 10_000L
 
-        // Notification usage follows the notification volume, and that is 0 during routing.
+        // Notification usage follows the notification volume, and that is 0 during routing. The alarm volume is the
+        // only other one that an app can read for the phone speaker while the music plays on Bluetooth.
         val ATTRIBUTES: AudioAttributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
     }
