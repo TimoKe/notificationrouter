@@ -126,6 +126,11 @@ class NotificationMuterTest {
 
         assertTrue(muter.restore())
         assertTrue(muter.needsRestore)
+
+        // The mode ended, and Android unmuted.
+        volume.isMuted = false
+        assertTrue(muter.restore())
+        assertFalse(muter.needsRestore)
     }
 
     private class FakeVolume : NotificationVolume {

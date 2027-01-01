@@ -44,7 +44,11 @@ class RoutingControl(private val context: Context, private val linkedDevices: Li
         if (decideRouting(now) == RoutingDecision.DO_NOT_ROUTE) RoutingService.stop(context)
         showPaused(context, state.value.paused)
     }
-    private val muteAgain = Runnable { RoutingService.muteAgain(context) }
+    private val muteAgain = Runnable {
+        RoutingService.muteAgain(context)
+        // When routing stopped during such a mode, this finishes the restore.
+        update()
+    }
     private val mutableState = MutableStateFlow(RoutingState(enabled = prefs.getBoolean(ENABLED, true)))
     val state: StateFlow<RoutingState> = mutableState.asStateFlow()
 
