@@ -2,101 +2,99 @@ package io.github.timoke.notificationrouter.routing
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotificationMuterTest {
-    private val volume = FakeVolume(level = 5)
+    private val volume = FakeVolume()
     private val saved = FakeSaved()
     private val muter = NotificationMuter(volume, saved)
 
     @Test
-    fun `mutes and puts the volume back`() {
+    fun `mutes and unmutes`() {
         assertTrue(muter.mute())
-        assertEquals(0, volume.level)
+        assertTrue(volume.isMuted)
+        assertTrue(muter.hidesSounds)
+        assertTrue(muter.needsRestore)
 
         assertTrue(muter.restore())
-        assertEquals(5, volume.level)
-        assertNull(saved.level)
-    }
-
-    @Test
-    fun `saves the volume before muting, so a crash in between loses nothing`() {
-        volume.onRequest = { assertEquals(5, saved.level) }
-
-        muter.mute()
-    }
-
-    @Test
-    fun `muting twice keeps the original volume`() {
-        muter.mute()
-        muter.mute()
-
-        muter.restore()
-        assertEquals(5, volume.level)
-    }
-
-    @Test
-    fun `a new process restores what an earlier one muted`() {
-        muter.mute()
-
-        NotificationMuter(volume, saved).restore()
-        assertEquals(5, volume.level)
-    }
-
-    @Test
-    fun `restoring without a saved volume changes nothing`() {
-        assertTrue(muter.restore())
-        assertEquals(5, volume.level)
-    }
-
-    @Test
-    fun `a volume the user set during routing is kept`() {
-        muter.mute()
-        volume.level = 3
-
-        assertTrue(muter.restore())
-        assertEquals(3, volume.level)
-        assertNull(saved.level)
-    }
-
-    @Test
-    fun `muting again after the user changed the volume saves the new one`() {
-        muter.mute()
-        volume.level = 3
-        muter.mute()
-
-        muter.restore()
-        assertEquals(3, volume.level)
-    }
-
-    @Test
-    fun `a phone that was already silent stays silent`() {
-        volume.level = 0
-
-        assertTrue(muter.mute())
-        assertTrue(muter.restore())
-        assertEquals(0, volume.level)
-        assertNull(saved.level)
-    }
-
-    @Test
-    fun `hides sounds only while muted by routing`() {
+        assertFalse(volume.isMuted)
         assertFalse(muter.hidesSounds)
+        assertFalse(muter.needsRestore)
+    }
+
+    @Test
+    fun `remembers it before muting, so a crash in between loses nothing`() {
+        volume.onRequest = { assertTrue(saved.mutedByRouting) }
+
+        muter.mute()
+    }
+
+    @Test
+    fun `a new process unmutes what an earlier one muted`() {
+        muter.mute()
+
+        val next = NotificationMuter(volume, saved)
+        assertTrue(next.mute())
+        assertTrue(next.hidesSounds)
+        next.restore()
+        assertFalse(volume.isMuted)
+    }
+
+    @Test
+    fun `restoring without muting changes nothing`() {
+        assertTrue(muter.restore())
+        assertEquals(0, volume.requests)
+    }
+
+    @Test
+    fun `leaves a volume alone that the user raised during routing`() {
+        muter.mute()
+        volume.isMuted = false
+        assertFalse(muter.hidesSounds)
+
+        muter.muteUnlessDoneBefore()
+        assertFalse(volume.isMuted)
+        assertTrue(muter.restore())
+        assertEquals(1, volume.requests)
+    }
+
+    @Test
+    fun `mutes again after Android unmuted`() {
+        muter.mute()
+        volume.isMuted = false
+
         muter.mute()
         assertTrue(muter.hidesSounds)
-
-        volume.level = 3
-        assertFalse(muter.hidesSounds)
     }
 
     @Test
-    fun `hides nothing when notifications were already at 0`() {
-        volume.level = 0
-        muter.mute()
+    fun `a phone that the user muted stays silent`() {
+        volume.isMuted = true
 
+        assertTrue(muter.mute())
         assertFalse(muter.hidesSounds)
+        assertTrue(muter.restore())
+        assertTrue(volume.isMuted)
+    }
+
+    @Test
+    fun `a phone at 0 after a reboot stays silent`() {
+        volume.isZeroOnPhone = true
+
+        assertTrue(muter.mute())
+        assertFalse(muter.hidesSounds)
+        assertEquals(0, volume.requests)
+    }
+
+    @Test
+    fun `mutes when a user who wanted silence raises the volume`() {
+        volume.isMuted = true
+        muter.mute()
+        volume.isMuted = false
+
+        muter.muteUnlessDoneBefore()
+        assertTrue(muter.hidesSounds)
     }
 
     @Test
@@ -104,32 +102,53 @@ class NotificationMuterTest {
         volume.ignoresRequests = true
 
         assertFalse(muter.mute())
-        assertEquals(5, volume.level)
-        assertNull(saved.level)
+        assertFalse(muter.hidesSounds)
+        assertTrue(muter.restore())
     }
 
     @Test
-    fun `keeps the saved volume when Android ignores restoring`() {
+    fun `tries again when Android ignored unmuting`() {
         muter.mute()
         volume.ignoresRequests = true
         assertFalse(muter.restore())
+        assertTrue(muter.needsRestore)
 
         volume.ignoresRequests = false
         assertTrue(muter.restore())
-        assertEquals(5, volume.level)
+        assertFalse(volume.isMuted)
     }
 
-    private class FakeVolume(override var level: Int) : NotificationVolume {
+    @Test
+    fun `does not complain when the phone is on silent, but tries again`() {
+        muter.mute()
+        volume.ignoresRequests = true
+        volume.isSilencedByMode = true
+
+        assertTrue(muter.restore())
+        assertTrue(muter.needsRestore)
+
+        // The mode ended, and Android unmuted.
+        volume.isMuted = false
+        assertTrue(muter.restore())
+        assertFalse(muter.needsRestore)
+    }
+
+    private class FakeVolume : NotificationVolume {
+        override var isMuted = false
+        override var isZeroOnPhone = false
+        override var isSilencedByMode = false
         var ignoresRequests = false
         var onRequest: () -> Unit = {}
+        var requests = 0
 
-        override fun request(level: Int) {
+        override fun requestMuted(muted: Boolean) {
             onRequest()
-            if (!ignoresRequests) this.level = level
+            requests++
+            if (!ignoresRequests) isMuted = muted
         }
     }
 
-    private class FakeSaved : SavedVolume {
-        override var level: Int? = null
+    private class FakeSaved : SavedMute {
+        override var mutedByRouting = false
     }
 }

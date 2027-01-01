@@ -13,7 +13,7 @@ A throwaway app proved this on a Pixel 11 Pro with a Marshall Middleton II ([PR 
 - The ringtone volume did not change, and no Do Not Disturb access was needed.
 - Routing started by itself when the speaker connected, with the app closed.
 
-Consequence: the replay cannot use the notification volume, because that is 0. The test used `USAGE_MEDIA`, which follows the media volume of the phone speaker.
+Consequence: the replay cannot use the notification volume, because that is 0. The test used `USAGE_MEDIA`, which follows the media volume of the phone speaker. Decision 12 replaced it.
 
 ## 2. Target API 36 (31 December 2026)
 
@@ -39,9 +39,9 @@ The app should end up in the Play Store, so we avoid what would block it:
 
 ## 6. The user's own volume change wins (31 December 2026)
 
-If the notification volume is no longer 0 when routing stops, the user changed it during routing. We then leave it alone and forget the saved value. A user who turns it down to 0 cannot be told apart from our own muting, so in that case the old volume comes back.
+If notifications are no longer muted when routing stops, the user raised the volume during routing. We then leave it alone.
 
-A crash restarts the service, which continues routing with the saved value. A reboot or app update does not, so `RestoreReceiver` restores the volume afterwards. After a forced stop the volume is restored at the latest when the user opens the app. On the emulator it came back by itself once the app had notification access, presumably because Android wakes the listener.
+A crash restarts the service, which continues routing. A reboot or app update does not, so `RestoreReceiver` restores the volume afterwards. After a forced stop the volume is restored at the latest when the user opens the app. On the emulator it came back by itself once the app had notification access, presumably because Android wakes the listener.
 
 ## 7. One fixed icon color (31 December 2026)
 
@@ -52,7 +52,7 @@ The app itself follows the phone's theme colors, but the launcher and the Play S
 - A sound is only replayed when routing is what mutes it. If the notification volume was already 0, or the phone is on vibrate or silent, the user wanted silence. If the user raises the volume during routing, Android plays the original again and a replay would double it.
 - Without notification access nothing can be replayed, so routing does not start, and stops when the access is removed.
 - Sounds never cut each other off. At most two wait, the same sound waits only once, and each stops after 10 seconds. The same sound within a second counts as one alert, because some apps post a message together with its group summary.
-- The replay volume comes on top of the phone's own media volume. If that is 0 on the phone speaker, the replay is silent too.
+- How loud a replay is: see decision 12.
 - Without `QUERY_ALL_PACKAGES` (decision 5), Android can refuse to open a sound that is packaged inside another app. The phone's default notification sound plays instead.
 
 ## 9. The device that plays the music decides (31 December 2026)
@@ -61,7 +61,7 @@ With several connected devices, only the setting of the one that gets the music 
 
 - `AudioManager.getAudioDevicesForAttributes()` tells where music plays, or would play. `RoutingControl` asks it again when a device appears or disappears, when playback changes, when a call starts or ends, and when a setting changes.
 - `RoutingControl` starts with the app's process, so it does not matter what woke the app: a linked device, Android binding the notification listener after a reboot, or an update.
-- Routing starts at once but stops a second late. Switching between two devices looks like a disconnect first, and the notification volume should not jump up and down.
+- Routing stops a second later than it starts. Switching between two devices looks like a disconnect first, and the notification volume should not jump up and down.
 - During a call nothing changes, because Android then sends media wherever the call goes.
 - Devices are compared by Bluetooth address. Earbuds with LE Audio have one address per bud, so they may need more than this.
 - The emulator has no Bluetooth audio. A receiver that only exists in debug builds pretends that a linked device gets the music, so the emulator test covers everything except the detection itself.
@@ -79,3 +79,22 @@ With several connected devices, only the setting of the one that gets the music 
 - The Quick Settings tile is the main switch, and resumes after a pause. When a permission is missing or Android blocks muting, tapping it opens the app, because a tile cannot explain that.
 - Routing's own notification has a "Pause" button. That notification disappears with the pause, so a second one offers "Resume" until the pause ends.
 - App, tile and notifications all read `RoutingControl.state` and `RoutingService.status`, so they cannot disagree.
+
+## 12. The slider alone decides how loud a replay is (1 January 2027)
+
+Android multiplies every sound with one of the phone's own volumes. Replays used the media volume of the phone speaker. While music plays on Bluetooth, the user can neither see nor change that one, and neither can the app, so the slider meant something different every time.
+
+- Replays now use `USAGE_ALARM`. An app can read the alarm volume of the phone speaker at any time, and it normally cannot be 0. We never change it, because a changed alarm volume could make someone oversleep.
+- `loudnessFor` takes the alarm volume off again. A player can only lower the volume, so a `LoudnessEnhancer` adds the rest when the alarm volume is below what the slider asks for.
+- Other routes fall short. The assistant volume of Android 17 is for assistant apps, and the ringtone volume can be 0.
+- Replays still skip Do Not Disturb and silent mode themselves, because alarms ignore both.
+- `LoudnessTest` measures on the emulator that the result stays the same at different alarm volumes.
+
+## 13. Mute, but never change the level (1 January 2027)
+
+Android keeps a separate notification volume for each output, such as the phone speaker and a Bluetooth device. But setting one of them to 0 also mutes notifications as a whole, and that stays when they move to another output. The app used to set the volume to 0 and put the old level back. On a Pixel 11 Pro it muted while the Middleton was connected. After the disconnect, the phone speaker still had its level but was muted as well, and nothing unmuted it.
+
+- Routing now uses `ADJUST_MUTE` and `ADJUST_UNMUTE`. Android skips the original sound all the same, every level stays what the user chose, and it does not matter which output plays notifications.
+- The app only has to remember that it was the one that muted. It keeps that until Android really unmuted, and tries again whenever the audio changes.
+- Notifications that were muted before routing started mean that the user wanted silence. A Bluetooth device with a level of 0 does not, as long as nothing is muted.
+- Android unmutes by itself when vibrate, silent or Do Not Disturb ends. `RoutingControl` then mutes again.
