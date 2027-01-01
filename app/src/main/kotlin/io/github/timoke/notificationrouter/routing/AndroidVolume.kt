@@ -28,7 +28,12 @@ private class SystemNotificationVolume(context: Context) : NotificationVolume {
         get() = output == PHONE_SPEAKER
 
     override val level: Int
-        get() = audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION)
+        // Android caches the volume for apps, so it can still be that of the previous output. This check is not cached.
+        get() = if (audio.isStreamMute(AudioManager.STREAM_NOTIFICATION)) {
+            0
+        } else {
+            audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION)
+        }
 
     override fun request(level: Int) {
         val before = this.level
