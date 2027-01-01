@@ -182,6 +182,9 @@ music_on_device
 expect_volume 0 10 "routing starts from the background when the device gets the music"
 post closed
 expect_log "Playing on device type 2$" "a notification is replayed with the app closed"
+# Android 17 can silence a sound without an error, and the app then still logs that it plays.
+adb shell dumpsys audio | grep -E "USAGE_ALARM|[Hh]ardening" | tail -n 20 || true
+if adb logcat -d -s AudioHardening | grep "$app"; then fail "Android silences the sound with the app closed"; else echo "ok: Android does not silence the sound"; fi
 music_on_phone
 expect_volume 4 10 "routing stops when the music leaves the device"
 
