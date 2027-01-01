@@ -43,7 +43,9 @@ async def main():
     def say(text):
         print(f"SPEAKER: {text}", flush=True)
 
-    async with await open_transport(f"android-netsim:address={address},name=speaker") as hci:
+    # Netsim reads the address back to front.
+    reversed_address = ":".join(reversed(address.split(":")))
+    async with await open_transport(f"android-netsim:address={reversed_address},name=speaker") as hci:
         config = DeviceConfiguration(
             name="Virtual speaker",
             class_of_device=0x240414,  # Audio, loudspeaker
@@ -64,7 +66,10 @@ async def main():
 
         device.on("connection", on_connection)
         await device.power_on()
-        say(f"on, address {device.public_address}")
+        actual = device.public_address.to_string(with_type_qualifier=False)
+        if actual != address:
+            sys.exit(f"The speaker has address {actual} instead of {address}")
+        say(f"on, address {actual}")
 
         packets = 0
 

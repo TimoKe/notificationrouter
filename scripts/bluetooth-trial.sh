@@ -15,8 +15,8 @@ volume() { adb shell cmd media_session volume --stream 5 --get | sed -n 's/.*vol
 speaker_on() { python3 "$here/virtual-speaker.py" "$speaker" "$logs" "$@" >> "$logs/speaker.log" 2>&1 & speaker_pid=$!; }
 audio_state() {
   echo "notification volume: $(volume)"
-  adb shell dumpsys audio | grep -A 10 -E 'STREAM_(NOTIFICATION|MUSIC):'
-  adb shell dumpsys bluetooth_manager | grep -iE "mActiveDevice|ConnectionState:|^ *(name|address|enabled|state):|Bonded|F0:F1|XX:F4:F5" | head -n 30
+  adb shell dumpsys audio | grep -A 8 -E '^- STREAM_(NOTIFICATION|MUSIC):' | grep -E 'STREAM|Muted|Current|Devices'
+  adb shell dumpsys bluetooth_manager | grep -iE "mActiveDevice|Bonded devices" | head
 }
 tap_pair() {
   adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
@@ -109,6 +109,9 @@ audio_state
 
 say "Speaker log"
 grep SPEAKER "$logs/speaker.log"
+grep -A 12 Traceback "$logs/speaker.log" | head -60
+say "App log"
+adb logcat -d | grep -E 'RoutingService|DeviceConnection|NotificationVolume|AudioHardening|PairReceiver|A2dpStateMachine.*(Connected|Disconnected): |Bond(ed|ing)' | cut -c1-220 | tail -n 120
 adb logcat -d > "$logs/logcat.txt"
 adb shell dumpsys audio > "$logs/audio.txt"
 adb shell dumpsys bluetooth_manager > "$logs/bluetooth.txt"
