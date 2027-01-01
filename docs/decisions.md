@@ -77,6 +77,7 @@ With several connected devices, only the setting of the one that gets the music 
 
 - The Quick Settings tile is the main switch. When a permission is missing or Android blocks muting, tapping it opens the app, because a tile cannot explain that.
 - Routing's own notification has a "Turn off" button for the same switch. The tile or the app turns it on again.
+- While sounds go to the phone, that notification has default importance without a sound. Android does not promise an icon in the status bar for anything lower. All other notifications of the app are low.
 - App, tile and notifications all read `RoutingControl.state` and `RoutingService.status`, so they cannot disagree.
 
 ## 12. The slider alone decides how loud a replay is (1 January 2027)

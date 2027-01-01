@@ -3,6 +3,7 @@
     <string name="app_name">Notification Router</string>
 
     <string name="status_channel">Routing status</string>
+    <string name="active_channel">Sounds play on your phone</string>
     <string name="status_adjusting">Adjusting the notification volume</string>
     <string name="status_restore_failed">Your notification volume is still off. Tap to restore it.</string>
     <string name="status_mute_blocked">Android blocked muting, so sounds still play on your device</string>
