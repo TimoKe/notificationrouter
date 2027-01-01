@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Checks on a running emulator that sounds are replayed, and that the notification volume always comes back.
-# Sound routing to a Bluetooth device can only be tested on a phone.
+# It also switches a virtual Bluetooth speaker on and off, which needs Bumble (see .github/workflows/emulator.yml).
+# How it sounds, and whether the music stays undisturbed, can only be tested on a phone.
 # Usage: scripts/emulator-test.sh <apk>
 set -euo pipefail
 
@@ -75,7 +76,7 @@ on_screen() {
   adb shell cat /sdcard/ui.xml | grep -qF "text=\"$1\""
 }
 
-# An emulator has no Bluetooth audio, so a receiver in debug builds pretends that a device gets the music.
+# Most steps do not need a real connection, so a receiver in debug builds pretends that a device gets the music.
 music_on_device() { adb shell am broadcast -n "$app/.SimulateMusicReceiver" --es address "$device" > /dev/null; }
 music_on_phone() { adb shell am broadcast -n "$app/.SimulateMusicReceiver" > /dev/null; }
 
@@ -213,6 +214,76 @@ else
 fi
 music_on_phone
 expect_volume 4 10 "routing stops when the music leaves the device"
+
+speaker=F0:F1:F2:F3:F4:F5
+speaker_files=$(mktemp -d)
+speaker_log=$speaker_files/log
+speaker_pid=
+# speaker_on [<address of the phone>]
+speaker_on() {
+  : > "$speaker_log"
+  python3 "$(dirname "$0")/virtual-speaker.py" "$speaker" "$speaker_files" "$@" >> "$speaker_log" 2>&1 &
+  speaker_pid=$!
+  expect_speaker "SPEAKER: on" 20 "the virtual speaker is on"
+}
+# speaker_off [<signal>]
+speaker_off() {
+  kill "-${1:-TERM}" "$speaker_pid" 2> /dev/null || true
+  wait "$speaker_pid" 2> /dev/null || true
+}
+trap 'speaker_off KILL' EXIT
+# expect_speaker <pattern> <seconds to wait> <description>
+expect_speaker() {
+  for _ in $(seq "$2"); do
+    if grep -q "$1" "$speaker_log"; then echo "ok: $3"; return; fi
+    sleep 1
+  done
+  tail -n 30 "$speaker_log"
+  fail "$3: no '$1' from the speaker"
+}
+# expect_music_on <bt_a2dp|speaker> <seconds to wait>
+expect_music_on() {
+  local devices
+  for _ in $(seq "$2"); do
+    devices=$(adb shell dumpsys audio | grep -A 12 '^- STREAM_MUSIC:' | grep -m 1 'Devices:' || true)
+    if grep -q "$1" <<< "$devices"; then echo "ok: Android sends music to $1"; return; fi
+    sleep 1
+  done
+  tail -n 30 "$speaker_log"
+  fail "Android does not send music to $1, but to '$devices'"
+}
+
+step "Virtual Bluetooth speaker"
+open_app
+# Android pairs a device that is already linked without asking the user.
+adb shell cmd companiondevice associate 0 "$app" "$speaker"
+speaker_on
+adb shell am broadcast -n "$app/.PairReceiver" --es address "$speaker" > /dev/null
+expect_speaker "SPEAKER: paired" 30 "the speaker pairs"
+expect_music_on bt_a2dp 30
+expect_volume 0 10 "pairing mutes notifications"
+home
+speaker_off
+expect_music_on speaker 30
+expect_volume 4 10 "the volume on the phone comes back after pairing"
+phone=$(adb shell settings get secure bluetooth_address | tr -d '\r')
+# The second time starts from what the first one left behind.
+for round in first second; do
+  speaker_on "$phone"
+  expect_music_on bt_a2dp 30
+  expect_volume 0 10 "the $round connection mutes notifications"
+  post "speaker-$round"
+  expect_log "Playing on device type 2$" "a notification is replayed on the phone"
+  speaker_off
+  expect_music_on speaker 30
+  expect_volume 4 10 "the volume on the phone comes back after the $round disconnect"
+done
+speaker_on "$phone"
+expect_music_on bt_a2dp 30
+expect_volume 0 10 "the third connection mutes notifications"
+speaker_off KILL
+expect_music_on speaker 60
+expect_volume 4 10 "the volume on the phone comes back after the speaker disappears"
 
 step "Quick Settings tile"
 adb shell cmd statusbar add-tile "$app/.shade.RoutingTile"
