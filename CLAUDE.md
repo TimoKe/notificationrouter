@@ -34,7 +34,7 @@ The APK ends up in `app/build/outputs/apk/debug/`. Install it with `adb install 
 ## Android traps
 
 - Android 17 ignores volume changes and playback from the background **without an error**. Read a volume back after setting it.
-- Setting the notification volume to 0 is what silences the original sound. The previous value must be saved before muting and must survive a crash.
+- Muting notifications is what silences the original sound. Never set their volume to 0: the level is per output, but the mute it causes is not (decision 13). That routing muted them must be saved before muting and must survive a crash.
 - Never log or store the text of a notification.
 
 ## Working on an issue

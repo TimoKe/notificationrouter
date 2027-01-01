@@ -21,20 +21,18 @@ class HomeStateTest {
     private fun state(
         musicOn: Set<String> = setOf(speaker.address),
         enabled: Boolean = true,
-        paused: Boolean = false,
         status: RoutingStatus = RoutingStatus.ON,
         missing: Set<Permission> = emptySet(),
         bluetooth: BluetoothState? = BluetoothState(on = true, listOf(speaker, earbuds)),
         linked: List<LinkedDevice> = listOf(link(speaker)),
         volumeIsStuck: Boolean = false
-    ) = homeState(RoutingState(enabled, paused, musicOn), status, missing, bluetooth, linked, volumeIsStuck)
+    ) = homeState(RoutingState(enabled, musicOn), status, missing, bluetooth, linked, volumeIsStuck)
 
     @Test
     fun `names the device that keeps the music`() {
         val state = state()
         assertEquals(Headline.ACTIVE, state.headline)
         assertEquals("Speaker", state.headlineDevice?.name)
-        assertEquals(true, state.canPause)
         assertEquals(emptyList<Warning>(), state.warnings)
     }
 
@@ -49,18 +47,10 @@ class HomeStateTest {
     }
 
     @Test
-    fun `can resume after a pause`() {
-        val state = state(status = RoutingStatus.OFF, paused = true)
-        assertEquals(Headline.PAUSED, state.headline)
-        assertEquals(true, state.canPause)
-    }
-
-    @Test
     fun `a missing permission stops routing and is a warning`() {
         val state = state(status = RoutingStatus.OFF, missing = setOf(Permission.NOTIFICATION_ACCESS))
         assertEquals(Headline.WAITING_FOR_PERMISSION, state.headline)
         assertEquals(listOf(Warning.NO_NOTIFICATION_ACCESS), state.warnings)
-        assertEquals(false, state.canPause)
     }
 
     @Test

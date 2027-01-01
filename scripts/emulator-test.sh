@@ -109,6 +109,13 @@ ring_before=$(volume "$ring")
 step "Normal use"
 routing_on
 if on_screen "Sounds play on your phone"; then echo "ok: the app shows that routing is on"; else fail "the app does not show that routing is on"; fi
+# Only importance 3 and higher is sure to get an icon in the status bar.
+for _ in $(seq 10); do
+  shade=$(adb shell dumpsys notification | grep -E "NotificationRecord\(.*pkg=$app .*id=1 " || true)
+  if grep -q "importance=3" <<< "$shade"; then break; fi
+  sleep 1
+done
+if grep -q "importance=3" <<< "$shade"; then echo "ok: routing has an icon in the status bar"; else fail "routing has no icon in the status bar: $shade"; fi
 if [ "$(volume "$ring")" = "$ring_before" ]; then
   echo "ok: the ringtone volume is unchanged ($ring_before)"
 else
@@ -161,6 +168,21 @@ post dnd
 expect_log "DO_NOT_DISTURB" "Do Not Disturb is respected"
 expect_no_sound "nothing plays during Do Not Disturb"
 adb shell cmd notification set_dnd off
+sleep 3
+expect_volume 0 5 "notifications are still muted after Do Not Disturb"
+routing_off
+expect_volume 4 10 "the volume comes back after Do Not Disturb"
+
+step "Vibrate during routing"
+routing_on
+home
+adb shell cmd audio set-ringer-mode VIBRATE
+sleep 2
+adb shell cmd audio set-ringer-mode NORMAL
+sleep 3
+expect_volume 0 5 "notifications are still muted after vibrate"
+post vibrate
+expect_log "Playing on device type 2$" "a notification is replayed after vibrate"
 
 step "No replay when notifications were already silent"
 set_volume 0
@@ -182,6 +204,13 @@ music_on_device
 expect_volume 0 10 "routing starts from the background when the device gets the music"
 post closed
 expect_log "Playing on device type 2$" "a notification is replayed with the app closed"
+# Android 17 can silence a sound without an error, and the app then still logs that it plays.
+playing=$(adb shell dumpsys audio | grep "state:started.*USAGE_ALARM" || true)
+if grep -q "mutedState:none" <<< "$playing"; then
+  echo "ok: Android does not silence the sound"
+else
+  fail "Android silences the sound with the app closed: '$playing'"
+fi
 music_on_phone
 expect_volume 4 10 "routing stops when the music leaves the device"
 

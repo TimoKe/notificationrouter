@@ -3,6 +3,7 @@
     <string name="app_name">Notification Router</string>
 
     <string name="status_channel">Routing status</string>
+    <string name="active_channel">Sounds play on your phone</string>
     <string name="status_adjusting">Adjusting the notification volume</string>
     <string name="status_restore_failed">Your notification volume is still off. Tap to restore it.</string>
     <string name="status_mute_blocked">Android blocked muting, so sounds still play on your device</string>
@@ -14,8 +15,7 @@
     <string name="try_again">Try again</string>
     <string name="turn_on">Turn on</string>
     <string name="done">Done</string>
-    <string name="pause">Pause for now</string>
-    <string name="resume">Resume</string>
+    <string name="turn_off">Turn off</string>
 
     <string name="picture_phone">Notification sounds play on the phone</string>
     <string name="picture_normal">Notification sounds play as normal</string>
@@ -47,8 +47,6 @@
     <string name="headline_off_text">All sounds play as normal.</string>
     <string name="headline_waiting">Waiting for permission</string>
     <string name="headline_waiting_text">Allow what is missing to continue.</string>
-    <string name="headline_paused">Routing is paused</string>
-    <string name="headline_paused_text">Until you resume, or the device reconnects.</string>
     <string name="headline_active">Sounds play on your phone</string>
     <string name="headline_active_text">Music stays on %1$s.</string>
     <string name="headline_normal">Sounds play as normal</string>
@@ -81,7 +79,6 @@
 
     <string name="tile_label">Sounds on phone</string>
     <string name="tile_off">Off</string>
-    <string name="tile_paused">Paused</string>
     <string name="tile_active">Active</string>
     <string name="tile_ready">Ready</string>
     <string name="tile_needs_app">Open the app</string>

@@ -25,14 +25,14 @@ import io.github.timoke.notificationrouter.R
 
 private const val WIDTH = 320f
 private const val HEIGHT = 132f
+private const val ICON_SCALE = 1.6f
 
-/** The bell sits on the phone or on the speaker, wherever notification sounds play. */
+/** The bell sits on the phone or on the speaker, wherever notification sounds play. The music stays on the speaker. */
 @Composable
 fun RoutingPicture(soundsOnPhone: Boolean, connected: Boolean, background: Color, modifier: Modifier = Modifier) {
     val ink = MaterialTheme.colorScheme.onSurface
     val screen = MaterialTheme.colorScheme.surface
     val accent = MaterialTheme.colorScheme.primary
-    val onAccent = MaterialTheme.colorScheme.onPrimary
     val bell by animateOffsetAsState(if (soundsOnPhone || !connected) BELL_ON_PHONE else BELL_ON_SPEAKER)
     val description = stringResource(if (soundsOnPhone) R.string.picture_phone else R.string.picture_normal)
 
@@ -44,17 +44,19 @@ fun RoutingPicture(soundsOnPhone: Boolean, connected: Boolean, background: Color
             box(screen, 47f, 13f, 52f, 106f, 9f)
             drawCircle(ink, 2.5f, Offset(73f, 20f))
             speaker(if (connected) ink else ink.copy(alpha = 0.35f).over(background), screen, accent)
-            if (connected) drawPath(NOTES, accent)
-            translate(bell.x, bell.y) {
-                drawCircle(accent, 21f, Offset(73f, 68f))
-                translate(59f, 54f) { scale(1.17f, pivot = Offset.Zero) { drawPath(BELL, onAccent) } }
-            }
+            if (connected) icon(NOTES, MUSIC_ON_SPEAKER, accent)
+            icon(BELL, bell, accent)
         }
     }
 }
 
 private fun DrawScope.box(color: Color, x: Float, y: Float, width: Float, height: Float, radius: Float) =
     drawRoundRect(color, Offset(x, y), Size(width, height), CornerRadius(radius))
+
+private fun DrawScope.icon(icon: Path, center: Offset, color: Color) =
+    translate(center.x - 12f * ICON_SCALE, center.y - 12f * ICON_SCALE) {
+        scale(ICON_SCALE, pivot = Offset.Zero) { drawPath(icon, color) }
+    }
 
 private fun DrawScope.speaker(body: Color, detail: Color, accent: Color) {
     drawPath(HANDLE, body, style = Stroke(5f))
@@ -72,12 +74,13 @@ private fun Color.over(background: Color) = Color(
     blue = blue * alpha + background.blue * (1 - alpha)
 )
 
-private val BELL_ON_PHONE = Offset.Zero
-private val BELL_ON_SPEAKER = Offset(122f, -44f)
+private val BELL_ON_PHONE = Offset(73f, 66f)
+private val BELL_ON_SPEAKER = Offset(203f, 19f)
+private val MUSIC_ON_SPEAKER = Offset(281f, 20f)
 private val HANDLE = path("M222 42q20-16 40 0")
-private val NOTES = path("M280 30V10l16-4v18a6 5 0 1 1-4-5v-8l-8 2v18a6 5 0 1 1-4-1Z")
 
-// A bell of 24 by 24, in the style of the icons in res/drawable.
+// Icons of 24 by 24, in the style of those in res/drawable.
+private val NOTES = path("M8 6l11-3v12.5a3 2.5 0 1 1-2-2.35V8l-7 1.9v8.6a3 2.5 0 1 1-2-2.35Z")
 private val BELL = path(
     "M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2Zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68" +
         "C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2Z"

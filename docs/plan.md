@@ -17,9 +17,9 @@ All apps are covered, but only notifications that would normally make a sound. S
 ## How it works
 
 1. The user links a Bluetooth device in the app and chooses its setting.
-2. When that device connects and gets the music, a foreground service starts. It saves the notification volume and sets it to 0, so Android skips the original sounds.
+2. When that device connects and gets the music, a foreground service starts. It mutes notifications, so Android skips the original sounds.
 3. A notification listener sees each new notification and looks up its sound.
 4. The app plays that sound on the built-in speaker, without asking for audio focus, so the music does not dip.
-5. When the device disconnects, or the music moves to a device with another setting, the app restores the saved volume.
+5. When the device disconnects, or the music moves to a device with another setting, the app unmutes them.
 
 The MVP is split into GitHub issues with the `mvp` label.

@@ -11,10 +11,10 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.util.Log
-import androidx.annotation.StringRes
 import io.github.timoke.notificationrouter.R
 import io.github.timoke.notificationrouter.alert.AlertListener
-import io.github.timoke.notificationrouter.shade.PauseReceiver
+import io.github.timoke.notificationrouter.shade.TurnOffReceiver
+import io.github.timoke.notificationrouter.shade.activeNotification
 import io.github.timoke.notificationrouter.shade.addButton
 import io.github.timoke.notificationrouter.shade.statusNotification
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,9 +34,9 @@ class RoutingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
             // Android demands this for every start, also when the service is already running.
-            enterForeground(R.string.status_adjusting)
+            enterForeground(statusNotification(this, R.string.status_adjusting))
         } catch (e: ForegroundServiceStartNotAllowedException) {
-            // Can happen when Android restarts the service after a crash. The saved volume stays for a later restore.
+            // Can happen when Android restarts the service after a crash. Notifications stay muted until a later restore.
             Log.e(TAG, "Android does not allow the restart from the background", e)
             stopSelf()
             return START_NOT_STICKY
@@ -61,10 +61,12 @@ class RoutingService : Service() {
         // Without an intent, Android restarted the service after a crash, and routing continues.
         mutableStatus.value = if (muter.mute()) RoutingStatus.ON else RoutingStatus.MUTE_BLOCKED
         Log.i(TAG, "Started, status ${status.value}")
-        val text = if (status.value == RoutingStatus.ON) R.string.headline_active else R.string.status_mute_blocked
-        enterForeground(text) {
-            addButton(this@RoutingService, R.string.pause, PauseReceiver.pause(this@RoutingService))
+        val notification = if (status.value == RoutingStatus.ON) {
+            activeNotification(this)
+        } else {
+            statusNotification(this, R.string.status_mute_blocked)
         }
+        enterForeground(notification.addButton(this, R.string.turn_off, TurnOffReceiver.button(this)))
         // The music may have moved while the app was not running.
         if (intent == null) routingControl.update()
         return START_STICKY
@@ -79,9 +81,9 @@ class RoutingService : Service() {
         super.onDestroy()
     }
 
-    private fun enterForeground(@StringRes text: Int, extras: Notification.Builder.() -> Unit = {}) = startForeground(
+    private fun enterForeground(notification: Notification.Builder) = startForeground(
         NOTIFICATION_ID,
-        statusNotification(this, text).setOngoing(true).apply(extras).build(),
+        notification.setOngoing(true).build(),
         ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
     )
 
@@ -102,6 +104,15 @@ class RoutingService : Service() {
             context.stopService(Intent(context, RoutingService::class.java))
         }
 
+        fun muteUnlessDoneBefore(context: Context) {
+            if (status.value == RoutingStatus.ON) notificationMuter(context).muteUnlessDoneBefore()
+        }
+
+        /** Call when something else than the user may have unmuted notifications. */
+        fun muteAgain(context: Context) {
+            if (status.value == RoutingStatus.ON) notificationMuter(context).mute()
+        }
+
         /**
          * Puts the volume back when routing ended before it could, for example by a forced stop.
          * Only works while the app is visible, because no service is involved.
@@ -111,7 +122,7 @@ class RoutingService : Service() {
 
         /** Does the same from the background, where Android only accepts the change from a foreground service. */
         fun restoreFromBackground(context: Context) {
-            if (status.value != RoutingStatus.OFF || !hasSavedVolume(context)) return
+            if (status.value != RoutingStatus.OFF || !notificationMuter(context).needsRestore) return
             val restore = Intent(context, RoutingService::class.java).setAction(ACTION_RESTORE)
             if (!launch(context, restore)) askToOpenApp(context)
         }

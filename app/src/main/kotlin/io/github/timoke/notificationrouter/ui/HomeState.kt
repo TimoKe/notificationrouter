@@ -23,7 +23,6 @@ enum class Warning { NO_BLUETOOTH_PERMISSION, NO_NOTIFICATION_ACCESS, VOLUME_STI
 enum class Headline {
     OFF,
     WAITING_FOR_PERMISSION,
-    PAUSED,
     ACTIVE,
     MUTE_BLOCKED,
 
@@ -41,7 +40,6 @@ data class HomeState(
     val headline: Headline,
     /** The device that the headline is about. */
     val headlineDevice: DeviceCard?,
-    val canPause: Boolean,
     val warnings: List<Warning>,
     val devices: List<DeviceCard>,
     /** Paired, but not linked yet. */
@@ -79,8 +77,6 @@ fun homeState(
 
         blocked -> Headline.WAITING_FOR_PERMISSION to null
 
-        routing.paused -> Headline.PAUSED to routed
-
         status == RoutingStatus.MUTE_BLOCKED -> Headline.MUTE_BLOCKED to routed
 
         status == RoutingStatus.ON && routed != null -> Headline.ACTIVE to routed
@@ -100,7 +96,6 @@ fun homeState(
         enabled = routing.enabled,
         headline = headline,
         headlineDevice = device,
-        canPause = routing.enabled && !blocked && routed != null,
         warnings = buildList {
             if (Permission.BLUETOOTH in missing) add(Warning.NO_BLUETOOTH_PERMISSION)
             if (Permission.NOTIFICATION_ACCESS in missing) add(Warning.NO_NOTIFICATION_ACCESS)
