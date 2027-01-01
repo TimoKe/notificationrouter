@@ -70,7 +70,7 @@
         </service>
 
         <receiver
-            android:name=".shade.PauseReceiver"
+            android:name=".shade.TurnOffReceiver"
             android:exported="false" />
 
         <receiver

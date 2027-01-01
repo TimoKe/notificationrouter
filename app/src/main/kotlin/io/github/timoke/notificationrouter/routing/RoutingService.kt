@@ -14,7 +14,7 @@ import android.util.Log
 import androidx.annotation.StringRes
 import io.github.timoke.notificationrouter.R
 import io.github.timoke.notificationrouter.alert.AlertListener
-import io.github.timoke.notificationrouter.shade.PauseReceiver
+import io.github.timoke.notificationrouter.shade.TurnOffReceiver
 import io.github.timoke.notificationrouter.shade.addButton
 import io.github.timoke.notificationrouter.shade.statusNotification
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,7 +63,7 @@ class RoutingService : Service() {
         Log.i(TAG, "Started, status ${status.value}")
         val text = if (status.value == RoutingStatus.ON) R.string.headline_active else R.string.status_mute_blocked
         enterForeground(text) {
-            addButton(this@RoutingService, R.string.pause, PauseReceiver.pause(this@RoutingService))
+            addButton(this@RoutingService, R.string.turn_off, TurnOffReceiver.button(this@RoutingService))
         }
         // The music may have moved while the app was not running.
         if (intent == null) routingControl.update()

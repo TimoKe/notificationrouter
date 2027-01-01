@@ -47,8 +47,6 @@ class RoutingTile : TileService() {
         when (currentState()) {
             TileState.OFF -> routingControl.setEnabled(true)
 
-            TileState.PAUSED -> routingControl.setPaused(false)
-
             TileState.ACTIVE, TileState.READY -> routingControl.setEnabled(false)
 
             TileState.NEEDS_APP -> startActivityAndCollapse(
@@ -72,12 +70,11 @@ class RoutingTile : TileService() {
         val tile = qsTile ?: return
         tile.state = when (state) {
             TileState.ACTIVE, TileState.READY -> Tile.STATE_ACTIVE
-            TileState.OFF, TileState.PAUSED, TileState.NEEDS_APP -> Tile.STATE_INACTIVE
+            TileState.OFF, TileState.NEEDS_APP -> Tile.STATE_INACTIVE
         }
         tile.subtitle = getString(
             when (state) {
                 TileState.OFF -> R.string.tile_off
-                TileState.PAUSED -> R.string.tile_paused
                 TileState.ACTIVE -> R.string.tile_active
                 TileState.READY -> R.string.tile_ready
                 TileState.NEEDS_APP -> R.string.tile_needs_app

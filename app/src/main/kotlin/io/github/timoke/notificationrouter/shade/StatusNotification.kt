@@ -12,7 +12,6 @@ import io.github.timoke.notificationrouter.MainActivity
 import io.github.timoke.notificationrouter.R
 
 private const val CHANNEL = "status"
-private const val PAUSED_NOTIFICATION_ID = 3
 
 /** A silent notification that opens the app. */
 fun statusNotification(context: Context, @StringRes title: Int): Notification.Builder {
@@ -34,16 +33,3 @@ fun statusNotification(context: Context, @StringRes title: Int): Notification.Bu
 fun Notification.Builder.addButton(context: Context, @StringRes text: Int, action: PendingIntent) = addAction(
     Notification.Action.Builder(null as Icon?, context.getString(text), action).build()
 )
-
-/** Routing's own notification is gone during a pause, so this one offers to resume. */
-fun showPaused(context: Context, paused: Boolean) {
-    val manager = context.getSystemService(NotificationManager::class.java)
-    if (!paused) return manager.cancel(PAUSED_NOTIFICATION_ID)
-    manager.notify(
-        PAUSED_NOTIFICATION_ID,
-        statusNotification(context, R.string.headline_paused)
-            .setContentText(context.getString(R.string.headline_paused_text))
-            .addButton(context, R.string.resume, PauseReceiver.resume(context))
-            .build()
-    )
-}

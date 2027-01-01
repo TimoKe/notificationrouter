@@ -48,7 +48,6 @@ import kotlin.math.roundToInt
 /** What the user can do on the home screen. Devices are named by their address. */
 interface HomeActions {
     fun setEnabled(enabled: Boolean)
-    fun setPaused(paused: Boolean)
     fun fix(warning: Warning)
     fun link(address: String)
     fun unlink(address: String)
@@ -150,7 +149,6 @@ private fun RoutingCard(state: HomeState, actions: HomeActions) {
     val (title, text) = when (state.headline) {
         Headline.OFF -> R.string.headline_off to R.string.headline_off_text
         Headline.WAITING_FOR_PERMISSION -> R.string.headline_waiting to R.string.headline_waiting_text
-        Headline.PAUSED -> R.string.headline_paused to R.string.headline_paused_text
         Headline.ACTIVE -> R.string.headline_active to R.string.headline_active_text
         Headline.MUTE_BLOCKED -> R.string.headline_normal to R.string.headline_blocked_text
         Headline.NORMAL -> R.string.headline_normal to R.string.headline_normal_text
@@ -171,17 +169,6 @@ private fun RoutingCard(state: HomeState, actions: HomeActions) {
             }
             val label = stringResource(R.string.routing)
             Switch(state.enabled, actions::setEnabled, Modifier.semantics { contentDescription = label })
-        }
-        if (state.canPause) {
-            val paused = state.headline == Headline.PAUSED
-            Button(
-                onClick = { actions.setPaused(!paused) },
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                )
-            ) { Text(stringResource(if (paused) R.string.resume else R.string.pause)) }
         }
     }
 }
