@@ -45,7 +45,7 @@ A crash restarts the service, which continues routing. A reboot or app update do
 
 ## 7. One fixed icon color (31 December 2026)
 
-The app itself follows the phone's theme colors, but the launcher and the Play Store need a fixed icon. It is a phone with a bell in black and yellow. With themed icons switched on, Android recolors it through the monochrome layer.
+The app itself follows the phone's theme colors, but the launcher and the Play Store need a fixed icon. It is a phone with a bell in black and yellow. With themed icons switched on, Android recolors it through the monochrome layer. The status bar and the Quick Settings tile use the same picture in one color, because a general speaker icon does not say which app it belongs to.
 
 ## 8. How sounds are replayed (31 December 2026)
 

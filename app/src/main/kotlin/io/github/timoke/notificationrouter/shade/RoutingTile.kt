@@ -94,7 +94,7 @@ class RoutingTile : TileService() {
         fun offer(context: Context) = context.getSystemService(StatusBarManager::class.java).requestAddTileService(
             ComponentName(context, RoutingTile::class.java),
             context.getString(R.string.tile_label),
-            Icon.createWithResource(context, R.drawable.ic_bell),
+            Icon.createWithResource(context, R.drawable.ic_routing),
             context.mainExecutor
         ) { result ->
             if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ||
