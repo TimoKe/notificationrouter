@@ -40,6 +40,8 @@ class RoutingControl(private val context: Context, private val linkedDevices: Li
         if (decideRouting(now) == RoutingDecision.DO_NOT_ROUTE) RoutingService.stop(context)
         showPaused(context, state.value.paused)
     }
+
+    // The same work, but each has its own timer.
     private val updateSoon = Runnable { update() }
     private val updateAgain = Runnable { update() }
     private val mutableState = MutableStateFlow(RoutingState(enabled = prefs.getBoolean(ENABLED, true)))

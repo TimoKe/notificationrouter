@@ -73,6 +73,8 @@ class NotificationMuter(private val volume: NotificationVolume, private val save
         // Anything but 0 means the user changed the volume in the meantime, and that choice wins.
         if (volume.level == 0) volume.request(target)
         val restored = volume.level != 0 || target == 0
+        // Notifications moved in between, so that level can be of another output. Try again later.
+        if (volume.output != output) return false
         if (restored) saved[output] = null
         return restored
     }

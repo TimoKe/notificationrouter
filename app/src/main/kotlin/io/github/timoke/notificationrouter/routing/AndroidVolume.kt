@@ -61,11 +61,8 @@ private class StoredSavedVolumes(context: Context) : SavedVolumes {
     override var phoneLevel: Int?
         get() = prefs.getInt(PHONE_LEVEL, NONE).takeIf { it != NONE }
         set(value) {
-            if (value !=
-                phoneLevel
-            ) {
-                prefs.edit { if (value == null) remove(PHONE_LEVEL) else putInt(PHONE_LEVEL, value) }
-            }
+            if (value == phoneLevel) return
+            prefs.edit(commit = true) { if (value == null) remove(PHONE_LEVEL) else putInt(PHONE_LEVEL, value) }
         }
 
     // The phone speaker has the name from before there was one per output, so an update finds its saved level.

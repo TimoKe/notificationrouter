@@ -177,6 +177,17 @@ class NotificationMuterTest {
     }
 
     @Test
+    fun `keeps the saved volume when notifications move while restoring`() {
+        muter.mute()
+        volume.movesTo = BLUETOOTH
+        assertFalse(muter.restore())
+
+        volume.output = SPEAKER
+        assertTrue(muter.restore())
+        assertEquals(5, volume.level)
+    }
+
+    @Test
     fun `replays when only Bluetooth was at 0`() {
         muter.notePhoneLevel()
         volume.output = BLUETOOTH
