@@ -107,7 +107,8 @@ The app first had a "Pause for now" that ended when the device disconnected. Nex
 
 The bug behind decision 13 only appears when sound moves between two outputs, and the emulator test only pretended that it did. Google's [Bumble](https://google.github.io/bumble/platforms/android.html) now connects a virtual speaker to the emulator. Google only [describes this](https://developer.android.com/training/wearables/apps/test-bluetooth-audio) for Wear OS, but it also works with the Android 17 phone image.
 
-- `scripts/virtual-speaker.py` is the speaker. It pairs without a dialog, reconnects like a real one, and reports when it receives sound. A debug receiver starts the pairing, because adb has no command for that.
+- `scripts/virtual-speaker.py` is the speaker. It pairs, and reconnects like a real one. A debug receiver starts the pairing, because adb has no command for that. The test links the speaker first, because Android then pairs without asking the user.
 - The test fails on the app from before decision 13.
 - Bumble comes from a fixed commit of its source, because the latest release cannot set the speaker's address. The app recognizes a linked device by that address.
+- No sound arrived at the virtual speaker in the trial, not even without routing, so the test does not check that the speaker stays silent. It only checks that Android sends the replay to the phone's own speaker.
 - The phone stays necessary for what the test cannot hear: how a replay sounds, and whether the music dips. Real devices can also behave differently, such as earbuds with LE Audio.

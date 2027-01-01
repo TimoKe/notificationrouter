@@ -7,7 +7,6 @@ With the phone's address it connects by itself, like a real speaker that is swit
 import asyncio
 import signal
 import sys
-import time
 
 import bumble.logging
 from bumble.a2dp import A2DP_SBC_CODEC_TYPE, SbcMediaCodecInformation, make_audio_sink_service_sdp_records
@@ -77,18 +76,9 @@ async def main():
             sys.exit(f"The speaker has address {actual} instead of {address}")
         say(f"on, address {actual}")
 
-        last_audio = 0.0
-
-        def on_packet(_):
-            nonlocal last_audio
-            now = time.monotonic()
-            if now - last_audio > 1:
-                say("receiving audio")
-            last_audio = now
-
         def on_server(server):
             say("audio channel open")
-            server.add_sink(sbc()).on("rtp_packet", on_packet)
+            server.add_sink(sbc())
 
         listener = Listener.for_device(device)
         listener.on("connection", on_server)
