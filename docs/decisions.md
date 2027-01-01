@@ -97,5 +97,6 @@ Android keeps a separate notification volume for each output, and lets an app re
 - `NotificationMuter` saves the volume for each output. Restoring handles the current output, and the others wait until notifications play there again. `RoutingControl` checks that whenever the audio changes.
 - During routing, an output that notifications move to is muted as well. Android moves them a few seconds after the music stops without telling apps, so `RoutingControl` looks again after 6 seconds.
 - While the audio switches, Android can mute one output and then report the level of another. A Pixel 11 Pro did this when the speaker connected, and the app then lost the original. So `RoutingControl` waits a second after a change, and `mute` keeps what it knows when notifications moved in between.
+- The app only writes a 0 right after it read another level, and never restores to 0. On the Pixel it once read the 0 of Bluetooth and then wrote it to the phone speaker 2 ms later.
 - Whether the user wanted silence depends on the phone speaker, because sounds are replayed there. A Bluetooth device that was at 0 does not stop the replay.
 - When Android seems to ignore muting, the saved volume stays. Throwing it away would lose the original if Android was only late.

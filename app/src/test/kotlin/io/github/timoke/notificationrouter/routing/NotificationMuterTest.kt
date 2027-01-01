@@ -188,6 +188,19 @@ class NotificationMuterTest {
     }
 
     @Test
+    fun `never mutes the phone without knowing its level`() {
+        // As on a Pixel: it reported the 0 of Bluetooth, and then changed the phone.
+        volume.output = BLUETOOTH
+        volume.level = 0
+        volume.movesTo = SPEAKER
+        muter.mute()
+        muter.restore()
+
+        volume.output = SPEAKER
+        assertEquals(5, volume.level)
+    }
+
+    @Test
     fun `replays when only Bluetooth was at 0`() {
         muter.notePhoneLevel()
         volume.output = BLUETOOTH

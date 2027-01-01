@@ -51,7 +51,7 @@ private class SystemNotificationVolume(context: Context) : NotificationVolume {
 private class StoredSavedVolumes(context: Context) : SavedVolumes {
     private val prefs = context.getSharedPreferences("routing", Context.MODE_PRIVATE)
 
-    override fun get(output: String): Int? = prefs.getInt(key(output), NONE).takeIf { it != NONE }
+    override fun get(output: String): Int? = prefs.getInt(key(output), 0).takeIf { it > 0 }
 
     override fun set(output: String, level: Int?) {
         // Written at once, because the app may be killed right after muting.
